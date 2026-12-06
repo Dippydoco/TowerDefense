@@ -1,12 +1,13 @@
 /* ============ engine.js — canvas, game loop and input ============
  * - The game is drawn at a fixed size (W x H, pixel art) and scaled up by whole steps to fit the window.
  * - The loop runs the game in fixed steps of STEP seconds (steady physics whatever the frame rate), then draws.
- * - Input: G.Input.mouse (in game pixels), G.Input.down(code) for keys, and clicks queued for the game.
+ * - Input: G.Input.mouse (in game pixels), G.Input.down(code) for held keys, G.Input.hit(code) for keys pressed
+ *   since the last step, and clicks queued for the game.
  *
  * The game itself plugs in through G.Engine.run({ update(dt), draw(ctx) }).
  */
-G.W = 480;                  // game size in pixels (scaled up to the window)
-G.H = 270;
+G.W = 640;                  // game size in pixels (scaled up to the window)
+G.H = 360;
 
 G.Engine = (() => {
   const STEP = 1 / 60;
@@ -47,6 +48,7 @@ G.Engine = (() => {
 
 G.Input = (() => {
   const keys = new Set();
+  let hits = new Set();     // keys pressed since the last step (a tap shorter than a step still counts)
   const mouse = { x: -1, y: -1, down: false };
   let clicks = [];          // clicks since the last step: [{ x, y }]
 
@@ -59,7 +61,7 @@ G.Input = (() => {
     canvas.addEventListener('pointermove', at);
     canvas.addEventListener('pointerdown', e => { at(e); mouse.down = true; clicks.push({ x: mouse.x, y: mouse.y }); });
     addEventListener('pointerup', () => { mouse.down = false; });
-    addEventListener('keydown', e => keys.add(e.code));
+    addEventListener('keydown', e => { if (!e.repeat) hits.add(e.code); keys.add(e.code); });
     addEventListener('keyup', e => keys.delete(e.code));
     addEventListener('blur', () => keys.clear());
   }
@@ -67,8 +69,10 @@ G.Input = (() => {
   return {
     attach, mouse,
     down: code => keys.has(code),
+    /** Was this key pressed since the last step? */
+    hit: code => hits.has(code),
     /** The clicks since the last step (the game reads them in update). */
     get clicks() { return clicks; },
-    endStep() { clicks = []; }
+    endStep() { clicks = []; hits = new Set(); }
   };
 })();

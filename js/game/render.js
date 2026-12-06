@@ -1,0 +1,331 @@
+/* ============ render.js — draws a level (reads the simulation, never changes it) ============
+ * - The map (grass, path, trees, build spots) is drawn once into an offscreen canvas per level.
+ * - Every frame: the Shade mist at the entrance, then everything with a position, sorted by y (things lower on
+ *   the screen are in front), then shots, effects and particles.
+ * Effects come from the simulation's events (sim.events), read and cleared by G.Play each frame.
+ * Particles and wobbles use Math.random(): they're only for show and never affect the game.
+ */
+G.Render = (() => {
+  let ground = null, groundFor = null;
+  const anims = new WeakMap();          // entity → Animator
+  let parts = [], rings = [], texts = [], lines = [];
+  const typeCol = t => G.Types.COLOUR[t] || '#ffffff';
+
+  // ---------------- the map ----------------
+  function buildGround(S) {
+    const L = S.level, c = document.createElement('canvas');
+    c.width = G.W; c.height = G.H;
+    const x = c.getContext('2d');
+    let seed = L.decor || 1;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    // Grass: two greens in a soft checker, with speckles and tufts.
+    x.fillStyle = '#5a9a3c'; x.fillRect(0, 0, G.W, G.H);
+    for (let ty = 0; ty < G.H; ty += 16) for (let tx = 0; tx < G.W; tx += 16) {
+      x.fillStyle = ((tx + ty) / 16) % 2 ? '#5f9f40' : '#5a9a3c';
+      x.fillRect(tx, ty, 16, 16);
+    }
+    for (let i = 0; i < 1400; i++) { x.fillStyle = rnd() < 0.5 ? '#6db24a' : '#4c8a33'; x.fillRect(Math.floor(rnd() * G.W), Math.floor(rnd() * G.H), 1, 1); }
+    const nearPath = (px, py, r) => S.nearestD && Math.hypot(...(p => [p.x - px, p.y - py])(S.posAt(S.nearestD(px, py)))) < r;
+    const nearSpot = (px, py, r) => S.spots.some(s => Math.hypot(s.x - px, s.y - py) < r);
+    for (let i = 0; i < 260; i++) {
+      const px = Math.floor(rnd() * G.W), py = Math.floor(rnd() * G.H);
+      if (nearPath(px, py, 20)) continue;
+      x.fillStyle = '#3f7a2b'; x.fillRect(px, py, 1, 3); x.fillRect(px + 2, py + 1, 1, 2); x.fillRect(px - 2, py + 1, 1, 2);
+      x.fillStyle = '#7cc456'; x.fillRect(px, py, 1, 1);
+    }
+    // Path: a dark edge, dirt, then lighter ruts and pebbles.
+    const stroke = (w, col) => {
+      x.strokeStyle = col; x.lineWidth = w; x.lineJoin = 'round'; x.lineCap = 'round';
+      x.beginPath(); L.path.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke();
+    };
+    stroke(36, '#3f6b2a'); stroke(32, '#8b6a3e'); stroke(27, '#c8a468'); stroke(10, '#d4b47c');
+    for (let d = 0; d < S.pathLen; d += 3) {
+      if (rnd() < 0.55) continue;
+      const p = S.posAt(d), n = Math.hypot(p.dx, p.dy) || 1, off = (rnd() - 0.5) * 24;
+      x.fillStyle = rnd() < 0.5 ? '#a98852' : '#e0c48e';
+      x.fillRect(Math.round(p.x - p.dy / n * off), Math.round(p.y + p.dx / n * off), rnd() < 0.2 ? 2 : 1, 1);
+    }
+    // Flowers.
+    for (let i = 0; i < 90; i++) {
+      const px = Math.floor(rnd() * G.W), py = Math.floor(rnd() * G.H);
+      if (nearPath(px, py, 22) || nearSpot(px, py, 16)) continue;
+      x.fillStyle = ['#ffd23f', '#ff8fb0', '#ffffff', '#9fc4ff'][Math.floor(rnd() * 4)];
+      x.fillRect(px, py, 1, 1); x.fillRect(px - 1, py + 1, 1, 1); x.fillRect(px + 1, py + 1, 1, 1); x.fillRect(px, py + 2, 1, 1);
+      x.fillStyle = '#fff6a0'; x.fillRect(px, py + 1, 1, 1);
+    }
+    // Rocks and bushes, then trees (sorted by y).
+    const things = [];
+    for (let i = 0; i < 200; i++) {
+      const px = rnd() * G.W, py = rnd() * G.H;
+      if (nearPath(px, py, 30) || nearSpot(px, py, 30)) continue;
+      const edge = Math.min(px, G.W - px, py * 1.6, (G.H - py) * 1.6);
+      const kind = edge < 50 ? 'tree' : rnd() < 0.12 ? 'tree' : rnd() < 0.5 ? 'bush' : 'rock';
+      if (kind !== 'tree' && rnd() < 0.6) continue;
+      if (things.some(t => Math.hypot(t.x - px, t.y - py) < (kind === 'tree' ? 16 : 10))) continue;
+      things.push({ kind, x: px, y: py, r: 8 + rnd() * 5, v: rnd() });
+    }
+    things.sort((a, b) => a.y - b.y);
+    for (const t of things) {
+      if (t.kind === 'rock') {
+        x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(t.x, t.y + 2, 5, 2, 0, 0, 6.2832); x.fill();
+        x.fillStyle = '#8c8c9a'; x.beginPath(); x.ellipse(t.x, t.y, 5, 3.5, 0, 0, 6.2832); x.fill();
+        x.fillStyle = '#b0b0be'; x.fillRect(Math.round(t.x - 2), Math.round(t.y - 2), 2, 1);
+      } else if (t.kind === 'bush') {
+        x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(t.x, t.y + 3, 7, 2.5, 0, 0, 6.2832); x.fill();
+        x.fillStyle = '#2f6e2a'; x.beginPath(); x.arc(t.x - 3, t.y, 4, 0, 6.2832); x.arc(t.x + 3, t.y, 4, 0, 6.2832); x.arc(t.x, t.y - 3, 4, 0, 6.2832); x.fill();
+        x.fillStyle = '#4a9440'; x.fillRect(Math.round(t.x - 2), Math.round(t.y - 4), 2, 1);
+        if (t.v < 0.3) { x.fillStyle = '#e8463a'; x.fillRect(Math.round(t.x + 1), Math.round(t.y - 1), 1, 1); x.fillRect(Math.round(t.x - 3), Math.round(t.y + 1), 1, 1); }
+      } else {
+        const r = t.r;
+        x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(t.x + 2, t.y + 3, r, r * 0.4, 0, 0, 6.2832); x.fill();
+        x.fillStyle = '#6b4a2b'; x.fillRect(Math.round(t.x - 2), Math.round(t.y - 4), 4, 7);
+        x.fillStyle = t.v < 0.5 ? '#245f2b' : '#2a6a30';
+        x.beginPath(); x.arc(t.x, t.y - r * 0.7, r, 0, 6.2832); x.fill();
+        x.fillStyle = t.v < 0.5 ? '#2f7a35' : '#358238';
+        x.beginPath(); x.arc(t.x - r * 0.25, t.y - r * 0.95, r * 0.65, 0, 6.2832); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.1)';
+        x.beginPath(); x.arc(t.x - r * 0.4, t.y - r * 1.2, r * 0.3, 0, 6.2832); x.fill();
+      }
+    }
+    // Build spots: stone plates (raised and lighter on high ground).
+    for (const s of S.spots) {
+      const hi = s.kind === 'high';
+      x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.ellipse(s.x, s.y + 3, 15, 7, 0, 0, 6.2832); x.fill();
+      if (hi) { x.fillStyle = '#7d7a8c'; x.beginPath(); x.ellipse(s.x, s.y + 2, 15, 7, 0, 0, 6.2832); x.fill(); }
+      x.fillStyle = hi ? '#c9c4d6' : '#a8a3b4'; x.beginPath(); x.ellipse(s.x, s.y - (hi ? 1 : 0), 14, 6.5, 0, 0, 6.2832); x.fill();
+      x.fillStyle = hi ? '#ddd8e8' : '#bdb8c8'; x.beginPath(); x.ellipse(s.x, s.y - (hi ? 2 : 1), 11, 4.5, 0, 0, 6.2832); x.fill();
+      x.fillStyle = '#8f8a9c';
+      for (const [ox, oy] of [[-9, 0], [9, 0], [0, -4], [0, 4]]) x.fillRect(Math.round(s.x + ox), Math.round(s.y + oy - (hi ? 1 : 0)), 1, 1);
+    }
+    // The base at the exit: a little red-roofed hut.
+    const end = L.path[L.path.length - 2];
+    const bx = Math.min(G.W - 26, end[0] + 6), by = end[1] - 26;
+    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(bx - 13, by + 14, 28, 4);
+    x.fillStyle = '#f2ece0'; x.fillRect(bx - 12, by, 24, 16);
+    x.fillStyle = '#d8463a'; x.beginPath(); x.moveTo(bx - 15, by + 1); x.lineTo(bx, by - 10); x.lineTo(bx + 15, by + 1); x.fill();
+    x.fillStyle = '#5a7fd0'; x.fillRect(bx - 4, by + 6, 8, 10);
+    x.fillStyle = '#ffffff'; x.fillRect(bx - 9, by + 4, 3, 3); x.fillRect(bx + 6, by + 4, 3, 3);
+    return c;
+  }
+
+  // ---------------- effects from the simulation's events ----------------
+  function burst(x, y, col, n, sp = 40, life = 0.5) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.2832, v = sp * (0.4 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 10, life, t: 0, col, g: 60 }); }
+  }
+  function text(x, y, s, col, big = false) { texts.push({ x, y, s, col, t: 0, life: big ? 1.6 : 0.9, big }); }
+
+  function onEvents(S, local) {
+    for (const e of S.events) {
+      switch (e.k) {
+        case 'hit': burst(e.x, e.y, typeCol(e.type), e.crit ? 7 : 3, e.crit ? 60 : 35, 0.3); if (e.crit) text(e.x, e.y - 6, 'Crit!', '#ffd23f'); break;
+        case 'blast': rings.push({ x: e.x, y: e.y, r0: 4, r1: e.r, t: 0, life: 0.35, col: typeCol(e.type) }); burst(e.x, e.y, typeCol(e.type), 10, 60, 0.4); break;
+        case 'chain': lines.push({ ...e, t: 0, life: 0.18 }); break;
+        case 'die': burst(e.e.x, e.e.y - 8, '#ffffff', 8, 50, 0.5); burst(e.e.x, e.e.y - 8, '#b07cff', 6, 30, 0.6);
+          ghosts.push({ dex: e.e.E.dex, x: e.e.x, y: e.e.y, t: 0, dir: e.e.dx >= 0 ? 6 : 2 });
+          if (e.gold) text(e.e.x, e.e.y - 18, '+' + e.gold, '#ffd23f'); break;
+        case 'leak': text(e.e.x - 30, e.e.y - 10, '-' + e.lives + ' ♥', '#ff5f5f', true); break;
+        case 'build': rings.push({ x: e.x, y: e.y, r0: 4, r1: 22, t: 0, life: 0.4, col: '#ffffff' }); burst(e.x, e.y, '#d8c8a0', 12, 40, 0.5); break;
+        case 'evolve': case 'branch':
+          rings.push({ x: e.x, y: e.y - 12, r0: 2, r1: 30, t: 0, life: 0.6, col: '#ffffff' }); burst(e.x, e.y - 12, '#ffffff', 18, 70, 0.7);
+          text(e.x, e.y - 34, e.k === 'branch' ? G.Towers.LINES[e.t.line].branches[e.t.branch].name + '!' : 'Evolved!', '#ffffff', true); break;
+        case 'sell': burst(e.x, e.y, '#ffd23f', 10, 50, 0.5); break;
+        case 'pay': text(e.x, e.y - 30, '+' + e.gold, '#ffd23f'); break;
+        case 'stun': text(e.e.x, e.e.y - 24, 'Stunned', '#fff27a'); break;
+        case 'sleep': text(e.e.x, e.e.y - 24, 'Asleep', '#9fb4ff'); break;
+        case 'teleport': burst(e.e.x, e.e.y - 8, '#f95587', 8, 40, 0.4); break;
+        case 'enemyEvolve': rings.push({ x: e.e.x, y: e.e.y - 10, r0: 2, r1: 36, t: 0, life: 0.6, col: '#b07cff' }); text(e.e.x, e.e.y - 40, e.e.E.name + '!', '#ff8fb0', true); break;
+        case 'skill': rings.push({ x: e.x, y: e.y - 6, r0: 6, r1: e.r, t: 0, life: 0.5, col: { potion: '#7cf0a0', repel: '#ff9d4d', xattack: '#ffd23f', lure: '#ff8fb0' }[e.id] }); break;
+        case 'weak': text(e.e.x, e.e.y - 30, 'Weakened! Throw a ball', '#ffd23f', true); break;
+        case 'wild': toast = { s: 'A wild ' + e.e.E.name + ' appeared! Weaken it, then throw a ball.', t: 4 }; break;
+        case 'caught': rings.push({ x: e.x, y: e.y - 6, r0: 2, r1: 40, t: 0, life: 0.8, col: '#ffd23f' }); burst(e.x, e.y - 6, '#ffd23f', 24, 80, 0.9);
+          text(e.x, e.y - 30, G.Towers.LINES[e.line].name + ' was caught!', '#ffd23f', true); break;
+        case 'breakout': text(e.e.x, e.e.y - 30, 'It broke free!', '#ffffff', true); break;
+        case 'fled': text(Math.min(e.e.x, G.W - 60), e.e.y - 20, e.e.E.name + ' got away', '#cfd8e8'); break;
+        case 'down': if (e.p === local) toast = { s: 'Knocked down! Stay off the path when Mankey come by.', t: 3 }; break;
+        case 'nogold': if (e.p === local) toast = { s: 'Not enough gold.', t: 1.5 }; break;
+        case 'noballs': if (e.p === local) toast = { s: 'No balls left in your bag.', t: 2 }; break;
+        case 'early': toast = { s: 'Wave called early: +' + e.gold + ' gold', t: 2 }; break;
+        case 'wave': banner = { s: 'Wave ' + (e.n + 1), t: 1.6 }; break;
+        case 'faint': burst(e.s.x, e.s.y - 6, '#ffffff', 6, 30, 0.4); break;
+      }
+    }
+  }
+  let ghosts = [], toast = null, banner = null;
+
+  // ---------------- one frame ----------------
+  function anim(ent, dex) {
+    let a = anims.get(ent);
+    if (!a) { a = new G.Sprites.Animator(dex); anims.set(ent, a); }
+    a.setDex(dex);
+    return a;
+  }
+
+  function draw(ctx, S, dt, local) {
+    if (groundFor !== S) { ground = buildGround(S); groundFor = S; parts = []; rings = []; texts = []; lines = []; ghosts = []; toast = null; banner = null; }
+    ctx.drawImage(ground, 0, 0);
+    const now = performance.now() / 1000;
+    // The Shade's mist at the entrance.
+    const st = S.level.path[0], nx = S.level.path[1];
+    for (let i = 0; i < 6; i++) {
+      const k = (now * 0.3 + i / 6) % 1;
+      ctx.fillStyle = `rgba(70, 30, 110, ${0.22 * (1 - k)})`;
+      ctx.beginPath(); ctx.arc(Math.max(4, st[0] + 20) + Math.sin(now + i) * 6, nx[1] + Math.cos(now * 0.7 + i * 2) * 10, 16 + k * 24, 0, 6.2832); ctx.fill();
+    }
+
+    const me = S.players[local];
+    const at = me && S.nearSpot(me);
+    // Range of the tower at the spot you're standing on.
+    if (at && at.tower) {
+      const t = at.tower;
+      ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(t.spot.x, t.spot.y, t.st.range, 0, 6.2832); ctx.fill(); ctx.stroke();
+    }
+    // Aura of your trainer.
+    if (me && !me.downT) { ctx.strokeStyle = 'rgba(255,230,120,.16)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.ellipse(me.x, me.y, G.Sim.AURA_R, G.Sim.AURA_R * 0.9, 0, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); }
+    // Spot you're standing on glows.
+    if (at) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(at.x, at.y, 15, 7, 0, 0, 6.2832); ctx.stroke(); }
+
+    // Everything with a position, back to front.
+    const items = [];
+    for (const t of S.towers) items.push({ y: t.spot.y, f: () => drawTower(ctx, t, dt) });
+    for (const s of S.soldiersAll()) if (s.deadT <= 0) items.push({ y: s.y, f: () => drawSoldier(ctx, s, dt) });
+    for (const e of S.enemies) if (!e.dead && !e.inBall) items.push({ y: e.y, f: () => drawEnemy(ctx, e, dt, now) });
+    for (const p of S.players) items.push({ y: p.y, f: () => drawTrainer(ctx, p, now, p.i === local) });
+    items.sort((a, b) => a.y - b.y).forEach(i => i.f());
+
+    // Purified enemies running off, fading.
+    for (const g of ghosts) {
+      g.t += dt;
+      const a = anim(g, g.dex); a.loop('Walk'); a.dir = g.dir; a.update(dt);
+      a.draw(ctx, g.x + (g.dir === 6 ? -1 : 1) * g.t * 40, g.y - g.t * 6, { alpha: Math.max(0, 0.7 - g.t) });
+    }
+    ghosts = ghosts.filter(g => g.t < 0.7);
+
+    // Shots.
+    for (const sh of S.shots) {
+      const col = typeCol(sh.t.st.type);
+      if (sh.kind === 'lob') {
+        const k = sh.life / sh.fly, x = sh.x + (sh.tx - sh.x) * k, y = sh.y + (sh.ty - sh.y) * k - Math.sin(k * Math.PI) * 30;
+        ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(sh.x + (sh.tx - sh.x) * k, sh.ty + 6 - (1 - k) * 6, 3, 1.5, 0, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x - 1), Math.round(y - 2), 1, 1);
+      } else if (sh.kind === 'orb') {
+        ctx.fillStyle = col; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(sh.x, sh.y, 5, 0, 6.2832); ctx.fill();
+        ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sh.x, sh.y, 2.5, 0, 6.2832); ctx.fill();
+      } else {
+        const d = Math.hypot(sh.tx - sh.x, sh.ty - sh.y) || 1;
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.lineTo(sh.x - (sh.tx - sh.x) / d * 6, sh.y - (sh.ty - sh.y) / d * 6); ctx.stroke();
+      }
+    }
+    // Balls: an arc to the Pokémon, then shakes.
+    for (const b of S.balls) {
+      const e = b.e, col = G.TrainerData.BALLS[b.kind].colour;
+      let x, y;
+      if (b.t < b.fly) { const k = b.t / b.fly; x = b.x0 + (e.x - b.x0) * k; y = b.y0 + (e.y - 8 - b.y0) * k - Math.sin(k * Math.PI) * 26; }
+      else { x = e.x; y = e.y - 4; }
+      const shake = b.t > b.fly && b.t < b.fly + b.shake ? Math.sin((b.t - b.fly) * 14) * (Math.floor((b.t - b.fly) * 2) % 2 ? 0 : 3) : 0;
+      if (b.done && !b.ok) continue;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(shake * 0.12);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 4, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = '#222'; ctx.fillRect(-4, -0.5, 8, 1); ctx.fillStyle = '#fff'; ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+    // Rings, lines, particles, texts.
+    for (const r of rings) { r.t += dt; const k = r.t / r.life; ctx.strokeStyle = r.col; ctx.globalAlpha = Math.max(0, 1 - k); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r0 + (r.r1 - r.r0) * k, (r.r0 + (r.r1 - r.r0) * k) * 0.7, 0, 0, 6.2832); ctx.stroke(); }
+    rings = rings.filter(r => r.t < r.life);
+    for (const l of lines) { l.t += dt; ctx.globalAlpha = Math.max(0, 1 - l.t / l.life); ctx.strokeStyle = '#fff27a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo((l.x1 + l.x2) / 2 + (Math.random() - 0.5) * 8, (l.y1 + l.y2) / 2 + (Math.random() - 0.5) * 8); ctx.lineTo(l.x2, l.y2); ctx.stroke(); }
+    lines = lines.filter(l => l.t < l.life);
+    ctx.globalAlpha = 1;
+    for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); }
+    parts = parts.filter(p => p.t < p.life);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const t of texts) {
+      t.t += dt;
+      const a = Math.min(1, (t.life - t.t) / 0.3);
+      ctx.globalAlpha = Math.max(0, a);
+      ctx.font = (t.big ? '700 10px' : '700 8px') + ' m6x11, sans-serif';
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(t.s, Math.round(t.x), Math.round(t.y - t.t * 14) + 1);
+      ctx.fillStyle = t.col; ctx.fillText(t.s, Math.round(t.x), Math.round(t.y - t.t * 14));
+    }
+    texts = texts.filter(t => t.t < t.life);
+    ctx.globalAlpha = 1;
+  }
+
+  function hpBar(ctx, x, y, w, k, col = '#5fe07a') {
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(Math.round(x - w / 2) - 1, Math.round(y) - 1, w + 2, 4);
+    ctx.fillStyle = '#3a2030'; ctx.fillRect(Math.round(x - w / 2), Math.round(y), w, 2);
+    ctx.fillStyle = k > 0.5 ? col : k > 0.25 ? '#ffd23f' : '#ff5f5f'; ctx.fillRect(Math.round(x - w / 2), Math.round(y), Math.max(0, Math.round(w * k)), 2);
+  }
+
+  function drawTower(ctx, t, dt) {
+    const dex = G.Towers.dexAt(t.line, t.tier);
+    const a = anim(t, dex);
+    if (t.shotT > 0.2 && a.cur !== 'Shoot' && a.cur !== 'Attack') a.play(G.Towers.LINES[t.line].role === 'splash' ? 'Attack' : 'Shoot', 1.5);
+    a.loop('Idle');
+    if (t.face != null) a.dir = G.Sprites.dirFromAngle(t.face);
+    a.update(dt);
+    const x = t.spot.x, y = t.spot.y - (t.spot.kind === 'high' ? 2 : 0);
+    if (t.tier === 4) {                                  // a glow in the type's colour for the final branch
+      ctx.fillStyle = typeCol(t.st.type); ctx.globalAlpha = 0.25 + Math.sin(performance.now() / 300) * 0.08;
+      ctx.beginPath(); ctx.ellipse(x, y, 16, 7, 0, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    if (t.aura) { ctx.fillStyle = 'rgba(255,226,122,.22)'; ctx.beginPath(); ctx.ellipse(x, y, 13, 5.5, 0, 0, 6.2832); ctx.fill(); }
+    G.Sprites.drawShadow(ctx, dex, x, y);
+    a.draw(ctx, x, y);
+    // Tier pips.
+    for (let i = 0; i < t.tier; i++) { ctx.fillStyle = i === 3 ? typeCol(t.st.type) : '#ffe27a'; ctx.fillRect(Math.round(x - 7 + i * 4), Math.round(y + 7), 3, 2); }
+    if (t.boostT > 0) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(Math.round(x + 8), Math.round(y - 22), 2, 5); ctx.fillRect(Math.round(x + 8), Math.round(y - 15), 2, 2); }
+  }
+
+  function drawSoldier(ctx, s, dt) {
+    const dex = G.Towers.dexAt(s.tower.line, s.tower.tier);
+    const a = anim(s, dex);
+    if (s.foe && Math.random() < 0.02) a.play('Attack', 1.5);
+    a.loop(s.moving ? 'Walk' : 'Idle');
+    if (s.face != null) a.dir = G.Sprites.dirFromAngle(s.face);
+    a.update(dt);
+    G.Sprites.drawShadow(ctx, dex, s.x, s.y, 0.8);
+    a.draw(ctx, s.x, s.y, { scale: 0.8 });
+    if (s.hp < s.max) hpBar(ctx, s.x, s.y + 3, 12, s.hp / s.max, '#6fa8ff');
+  }
+
+  function drawEnemy(ctx, e, dt, now) {
+    const a = anim(e, e.E.dex);
+    a.loop(e.stunT > 0 || e.sleepT > 0 ? 'Idle' : 'Walk', e.slowT > 0 ? e.slowK : 1);
+    a.dir = G.Sprites.dirFromAngle(Math.atan2(e.dy, e.dx));
+    if (!(e.stunT > 0 || e.sleepT > 0)) a.update(dt);
+    const fly = e.E.fly ? 10 + Math.sin(now * 4 + e.id) * 2 : 0;
+    let alpha = e.E.hidden ? 0.45 : 1;
+    if (e.wild) {                                       // wild: golden ring, "!" above
+      ctx.strokeStyle = e.weak ? '#ffd23f' : 'rgba(255,226,122,.7)'; ctx.lineWidth = e.weak ? 2 : 1;
+      ctx.beginPath(); ctx.ellipse(e.x, e.y, 11 + Math.sin(now * 6) * 1.5, 5, 0, 0, 6.2832); ctx.stroke();
+    }
+    G.Sprites.drawShadow(ctx, e.E.dex, e.x, e.y, e.E.boss ? 1.4 : 1);
+    a.draw(ctx, e.x, e.y - fly, { shade: !e.wild, flash: e.flashT > 0, alpha, scale: e.E.boss ? 1.3 : 1 });
+    const h = a.height() * (e.E.boss ? 1.3 : 1) + fly;
+    if (e.wild) {
+      ctx.font = '700 10px m6x11, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText('!', e.x, e.y - h - 7);
+      ctx.fillStyle = '#ffd23f'; ctx.fillText('!', e.x, e.y - h - 8);
+      if (e.weak && Math.random() < 0.3) parts.push({ x: e.x + (Math.random() - 0.5) * 16, y: e.y - Math.random() * h, vx: 0, vy: -20, life: 0.5, t: 0, col: '#fff6a0', g: 0 });
+    }
+    if (e.hp < e.max && !e.E.boss) hpBar(ctx, e.x, e.y - h - 3, 14, e.hp / e.max, e.wild ? '#ffd23f' : '#5fe07a');
+    if (e.sleepT > 0) { ctx.font = '700 8px m6x11, sans-serif'; ctx.fillStyle = '#dfe5ff'; ctx.fillText('z', e.x + 6, e.y - h - 2 - (now * 8 % 6)); }
+    if (e.stunT > 0) { ctx.fillStyle = '#fff27a'; ctx.fillRect(Math.round(e.x - 5 + Math.sin(now * 10) * 4), Math.round(e.y - h - 2), 2, 2); }
+    if (e.burn) { if (Math.random() < 0.2) parts.push({ x: e.x + (Math.random() - 0.5) * 10, y: e.y - Math.random() * h, vx: 0, vy: -18, life: 0.4, t: 0, col: '#ff9d4d', g: 0 }); }
+  }
+
+  function drawTrainer(ctx, p, now, mine) {
+    const frame = p.moving ? Math.floor(now * 8) % 4 : 0;
+    G.TrainerArt.draw(ctx, p.x, p.y, p.look, { face: p.face, frame, down: p.downT > 0, throwing: p.throwT > 0.3 });
+    ctx.font = '700 8px m6x11, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const label = p.downT > 0 ? 'Knocked down ' + Math.ceil(p.downT) : p.name;
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(label, Math.round(p.x), Math.round(p.y - 31));
+    ctx.fillStyle = mine ? '#ffffff' : '#bfe0ff'; ctx.fillText(label, Math.round(p.x), Math.round(p.y - 32));
+    if (p.downT > 0) for (let i = 0; i < 3; i++) { const a = now * 4 + i * 2.1; ctx.fillStyle = '#ffd23f'; ctx.fillRect(Math.round(p.x + Math.cos(a) * 7), Math.round(p.y - 12 + Math.sin(a) * 2), 2, 2); }
+    if (p.tx != null && mine) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(p.tx, p.ty, 4, 2, 0, 0, 6.2832); ctx.stroke(); }
+  }
+
+  return { draw, onEvents, hpBar, get toast() { return toast; }, set toast(v) { toast = v; }, get banner() { return banner; }, set banner(v) { banner = v; } };
+})();

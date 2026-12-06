@@ -1,8 +1,8 @@
 # Tower Defense
 
-A tower defence game for friends, served by GitHub Pages at `https://dippydoco.github.io/TowerDefense/`.
+A co-op Pokémon tower defence game for friends, served by GitHub Pages at `https://dippydoco.github.io/TowerDefense/`.
 It's one of the games on the hub (`https://dippydoco.github.io/`, repo `Dippydoco.github.io`) and is completely
-separate from Megamon in code and mechanics. It shares only the sign-in and the Firebase project.
+separate from Megamon in code, mechanics and progression. It shares only the sign-in and the Firebase project.
 
 ## Rules
 
@@ -28,10 +28,27 @@ All the games are served from the same address (dippydoco.github.io) and use the
 
 ## How it's built
 
-- Plain JS, no build step yet: `index.html` loads the scripts in order, all under the global `G`.
-- `js/core/engine.js`: the canvas (G.W x G.H pixels, scaled up by whole steps), a fixed-step loop (60 steps a
-  second) and input (`G.Input.mouse`, `G.Input.down(code)`, `G.Input.clicks`).
-- `js/core/account.js`: who's signed in (read only for now).
-- `js/core/store.js`: local saving with the `td_` prefix.
-- `js/main.js`: the game (a title screen for now).
-- Fonts in `assets/fonts` are copies of Megamon's (m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet, OFL).
+Plain JS, no build step: `index.html` loads the scripts in order, all under the global `G`. The game is drawn at
+640x360 game pixels, scaled up by whole steps. Menus are HTML (`#ui`) over the canvas; the canvas only shows while
+a level is played.
+
+- `js/data/` — everything that's content: `towers.js` (6 roles + Pokémon lines, tiers, branches), `enemies.js`,
+  `levels.js` (regions, levels, waves, difficulties), `trainer.js` (skills, specialties, balls, research, looks),
+  `types.js` (type chart), `species.js` + `sprites-meta.js` (generated), `changelog.js`.
+- `js/core/` — `engine.js` (canvas, fixed 60 steps/s loop, input), `rng.js` (seeded random), `sprites.js`
+  (Pokémon animations), `store.js` (td_ storage), `account.js` (shared sign-in, read only).
+- `js/game/sim.js` — **the level simulation.** Deterministic: driven only by commands (`sim.cmd`), seeded random,
+  no clock, no `Math.random()`. Keep it that way: co-op will run it in lockstep on every computer from the same
+  commands. Drawing and input never change its state directly.
+- `js/game/render.js` (map art, units, effects), `trainer-art.js` (the paper-doll trainer), `play.js` (input →
+  commands, HUD, ring menu, speed, pause, end of level), `save.js` (progress).
+- `js/ui/ui.js` — all menus.
+
+## Pokémon sprites
+
+From PMD SpriteCollab via Megamon (CC BY-NC 4.0, credits in `CREDITS-sprites.md`). Only the Pokémon the data uses
+are copied: after adding a Pokémon to `towers.js` or `enemies.js`, run `node tools/import_sprites.js ../Megamon`
+(path to a Megamon checkout). It copies the sheets, writes `js/data/sprites-meta.js` and the credits. Then
+regenerate `js/data/species.js` names if needed.
+
+Fonts in `assets/fonts` are copies of Megamon's (m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet, OFL).

@@ -1,0 +1,307 @@
+/* ============ play.js — playing a level: input, HUD, ring menu, speed, pause, the end ============
+ * Turns the player's input into simulation commands (always through sim.cmd, never by changing the state, so co-op
+ * can send the same commands over the network later), runs the simulation at 1x or 2x, and draws the HUD on top.
+ *
+ * Controls
+ *   Move          WASD / arrow keys, or click / tap where to go (tap a build spot to walk onto it)
+ *   Build         stand on a spot: the ring menu opens (click an option, or Z X C V B for loadout slots 1–5)
+ *   Upgrade       U · branches J / K · sell Delete
+ *   Skills        1 and 2 (used where you stand)
+ *   Throw a ball  Space or E (at a Weakened wild Pokémon in reach) · switch ball: Tab
+ *   Next wave     N · speed F · pause P or Escape
+ */
+G.Play = (() => {
+  let S = null, local = 0, speed = 1, paused = false, endT = 0, info = null, lastAxis = [0, 0], opts = null;
+  let lastDraw = 0;
+  const FONT = 'm6x11, sans-serif';
+
+  function start(level, o) {
+    opts = o;
+    S = G.Sim.create(level, { diff: o.diff, seed: (Date.now() & 0xffff) + 1, players: [o.player] });
+    local = 0; speed = G.Save.data.settings.speed2 ? 2 : 1; paused = false; endT = 0; info = null; lastAxis = [0, 0];
+    G.Sprites.preload([...new Set([...o.player.loadout.flatMap(l => G.Towers.LINES[l].dex),
+      ...level.waves.flat().filter(g => g.e).map(g => G.Enemies[g.e].dex), ...level.wild.map(l => G.Towers.LINES[l].dex[0])])]);
+  }
+  const active = () => !!S;
+  function stop() { S = null; }
+  function setPaused(p) { paused = p; }
+
+  // ---------------- HUD layout (game pixels) ----------------
+  const BTN = {
+    wave:  { x: 250, y: 4, w: 140, h: 20 },
+    speed: { x: G.W - 50, y: 4, w: 22, h: 20 },
+    pause: { x: G.W - 26, y: 4, w: 22, h: 20 },
+    sk0:   { x: 6, y: G.H - 36, w: 30, h: 30 },
+    sk1:   { x: 40, y: G.H - 36, w: 30, h: 30 },
+    ball:  { x: 78, y: G.H - 36, w: 30, h: 30 },
+    throw: { x: 112, y: G.H - 30, w: 62, h: 22 }
+  };
+  const inside = (b, p) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+
+  /** The ring menu's options for the spot you stand on. */
+  function ringOptions() {
+    const me = S.players[local], spot = S.nearSpot(me);
+    if (!spot || me.downT > 0) return null;
+    const opts = [];
+    const t = spot.tower;
+    if (!t) {
+      me.loadout.forEach((line, i) => opts.push({ kind: 'build', line, price: S.price(local, line, 1), key: 'ZXCVB'[i] }));
+    } else {
+      const L = G.Towers.LINES[t.line];
+      if (t.tier < 3) opts.push({ kind: 'upgrade', line: t.line, tier: t.tier + 1, price: S.price(local, t.line, t.tier + 1), key: 'U' });
+      if (t.tier === 3) L.branches.forEach((b, i) => opts.push({ kind: 'branch', b: i, br: b, line: t.line, price: S.price(local, t.line, 4), key: 'JK'[i] }));
+      opts.push({ kind: 'target', mode: t.mode, key: 'T' });
+      opts.push({ kind: 'sell', price: S.refund(t), key: 'Del' });
+    }
+    // Spread around the spot (an arc above it), kept on screen.
+    const n = opts.length, R = 34;
+    opts.forEach((o, i) => {
+      const a = n === 1 ? -Math.PI / 2 : Math.PI + (i / (n - 1)) * Math.PI;
+      o.x = Math.max(16, Math.min(G.W - 16, spot.x + Math.cos(a) * R * 1.15));
+      o.y = Math.max(40, Math.min(G.H - 60, spot.y - 6 + Math.sin(a) * R));
+    });
+    return { spot, opts };
+  }
+
+  function doOption(o, spot) {
+    const c = { p: local, spot: spot.i };
+    if (o.kind === 'build') S.cmd({ ...c, type: 'build', line: o.line });
+    else if (o.kind === 'upgrade') S.cmd({ ...c, type: 'upgrade' });
+    else if (o.kind === 'branch') S.cmd({ ...c, type: 'branch', b: o.b });
+    else if (o.kind === 'sell') S.cmd({ ...c, type: 'sell' });
+    else if (o.kind === 'target') { const m = ['first', 'last', 'strong']; S.cmd({ ...c, type: 'target', mode: m[(m.indexOf(o.mode) + 1) % 3] }); }
+  }
+
+  const pressed = code => G.Input.hit(code);
+
+  function update() {
+    if (!S) return;
+    const me = S.players[local];
+    // Keyboard movement → an 'axis' command whenever it changes.
+    const ax = (G.Input.down('KeyD') || G.Input.down('ArrowRight') ? 1 : 0) - (G.Input.down('KeyA') || G.Input.down('ArrowLeft') ? 1 : 0);
+    const ay = (G.Input.down('KeyS') || G.Input.down('ArrowDown') ? 1 : 0) - (G.Input.down('KeyW') || G.Input.down('ArrowUp') ? 1 : 0);
+    if (ax !== lastAxis[0] || ay !== lastAxis[1]) { S.cmd({ p: local, type: 'axis', x: ax, y: ay }); lastAxis = [ax, ay]; }
+    if (pressed('KeyP') || pressed('Escape')) G.UI.pause(!paused);
+    if (pressed('KeyF')) toggleSpeed();
+    if (!paused) {
+      if (pressed('Digit1')) S.cmd({ p: local, type: 'skill', slot: 0 });
+      if (pressed('Digit2')) S.cmd({ p: local, type: 'skill', slot: 1 });
+      if (pressed('Space') || pressed('KeyE')) S.cmd({ p: local, type: 'throw' });
+      if (pressed('Tab')) cycleBall();
+      if (pressed('KeyN')) S.cmd({ p: local, type: 'wave' });
+      const ring = ringOptions();
+      if (ring) for (const o of ring.opts) {
+        const code = o.key === 'Del' ? 'Delete' : 'Key' + o.key;
+        if (pressed(code)) doOption(o, ring.spot);
+      }
+      // Clicks / taps.
+      for (const c of G.Input.clicks) click(c);
+    }
+    if (paused) return;
+    for (let i = 0; i < speed; i++) S.step();
+    if (S.over) {
+      endT += 1 / 60;
+      if (endT > 1.4 && !S.ended) { S.ended = true; finish(); }
+    }
+  }
+
+  function cycleBall() {
+    const me = S.players[local], ks = ['poke', 'great', 'ultra'].filter(k => me.bag[k] > 0);
+    if (!ks.length) return;
+    S.cmd({ p: local, type: 'ball', kind: ks[(ks.indexOf(me.ball) + 1) % ks.length] });
+  }
+  function toggleSpeed() { speed = speed === 1 ? 2 : 1; G.Save.data.settings.speed2 = speed === 2; G.Save.save(); }
+
+  function click(c) {
+    if (inside(BTN.pause, c)) return G.UI.pause(true);
+    if (inside(BTN.speed, c)) return toggleSpeed();
+    if (inside(BTN.wave, c)) return S.cmd({ p: local, type: 'wave' });
+    if (inside(BTN.sk0, c)) return S.cmd({ p: local, type: 'skill', slot: 0 });
+    if (inside(BTN.sk1, c)) return S.cmd({ p: local, type: 'skill', slot: 1 });
+    if (inside(BTN.ball, c)) return cycleBall();
+    if (inside(BTN.throw, c)) return S.cmd({ p: local, type: 'throw' });
+    const ring = ringOptions();
+    if (ring) for (const o of ring.opts) if (Math.hypot(o.x - c.x, o.y - c.y) <= 12) return doOption(o, ring.spot);
+    // A weakened wild Pokémon in reach: throw. Otherwise walk there (onto a spot if one was tapped).
+    const me = S.players[local];
+    const wild = S.enemies.find(e => e.wild && e.weak && !e.inBall && Math.hypot(e.x - c.x, e.y - 8 - c.y) < 14);
+    if (wild && Math.hypot(wild.x - me.x, wild.y - me.y) <= G.Sim.THROW_R) return S.cmd({ p: local, type: 'throw' });
+    const spot = S.spots.find(s => Math.hypot(s.x - c.x, (s.y - c.y) * 1.6) < 18);
+    if (spot) S.cmd({ p: local, type: 'moveTo', x: spot.x, y: spot.y });
+    else S.cmd({ p: local, type: 'moveTo', x: c.x, y: c.y });
+  }
+
+  function finish() {
+    const me = S.players[local], won = S.over === 'won', diff = G.Levels.DIFFICULTY[S.diff];
+    const save = G.Save.data;
+    const first = won && !save.levels[S.level.id];
+    const stars = won ? S.stars() : 0;
+    const berries = Math.round((won ? 60 + stars * 15 + (first ? 40 : 0) : 10 + 5 * Math.max(0, S.wave)) * diff.reward);
+    const xp = Math.round((won ? 90 : 30 + 4 * Math.max(0, S.wave)) * diff.reward);
+    const catches = S.caught.map(line => ({ line, result: G.Save.caught(line) }));
+    if (won) G.Save.recordWin(S.level.id, stars, S.diff, false);
+    save.berries += berries;
+    save.bag = { ...me.bag };
+    const ups = G.Save.addXp(xp);
+    G.Save.save();
+    G.UI.results({ won, stars, berries, xp, ups, catches, level: S.level, diff: S.diff, first, lives: S.lives, wave: S.wave + 1, waves: S.level.waves.length });
+  }
+
+  // ---------------- drawing ----------------
+  function text(ctx, s, x, y, col = '#fff', size = 10, align = 'left', weight = 700) {
+    ctx.font = weight + ' ' + size + 'px ' + FONT; ctx.textAlign = align; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(s, Math.round(x), Math.round(y) + 1);
+    ctx.fillStyle = col; ctx.fillText(s, Math.round(x), Math.round(y));
+  }
+  function panel(ctx, x, y, w, h, hover = false, col = 'rgba(14,24,52,.86)') {
+    ctx.fillStyle = col; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = hover ? '#ffe27a' : 'rgba(244,248,255,.85)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  }
+  function mini(ctx, dex, x, y, k = 0.75) {           // a small Pokémon picture centred at (x, y)
+    const m = G.Sprites.animMeta(dex, 'Idle'), s = G.Sprites.sheet(dex, 'Idle');
+    if (!m || !s || !s.ready) return;
+    ctx.drawImage(s.img, 0, 0, m.w, m.h, Math.round(x - m.ax * k), Math.round(y - m.ay * k + 6 * k), m.w * k, m.h * k);
+  }
+
+  function draw(ctx) {
+    if (!S) return;
+    const now = performance.now(), dt = Math.min(0.05, (now - (lastDraw || now)) / 1000) * (paused ? 0 : speed);
+    lastDraw = now;
+    G.Render.onEvents(S, local);
+    S.events.length = 0;
+    G.Render.draw(ctx, S, dt, local);
+    const me = S.players[local], mouse = G.Input.mouse;
+
+    // Ring menu.
+    const ring = ringOptions();
+    info = null;
+    if (ring) {
+      for (const o of ring.opts) {
+        const hov = Math.hypot(o.x - mouse.x, o.y - mouse.y) <= 12;
+        const afford = o.kind === 'sell' || o.kind === 'target' || me.gold >= o.price;
+        ctx.fillStyle = hov ? '#2b4c9a' : 'rgba(14,24,52,.9)';
+        ctx.beginPath(); ctx.arc(o.x, o.y, 12, 0, 6.2832); ctx.fill();
+        ctx.strokeStyle = hov ? '#ffe27a' : afford ? '#f4f8ff' : '#7a7f90'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.globalAlpha = afford ? 1 : 0.45;
+        if (o.kind === 'build') mini(ctx, G.Towers.LINES[o.line].dex[0], o.x, o.y);
+        else if (o.kind === 'upgrade') mini(ctx, G.Towers.dexAt(o.line, o.tier), o.x, o.y);
+        else if (o.kind === 'branch') { text(ctx, o.b ? 'B' : 'A', o.x, o.y, G.Types.COLOUR[G.Towers.LINES[o.line].type], 12, 'center'); }
+        else if (o.kind === 'sell') text(ctx, '$', o.x, o.y, '#ffd23f', 12, 'center');
+        else if (o.kind === 'target') text(ctx, { first: '1st', last: 'Lst', strong: 'Str' }[o.mode], o.x, o.y, '#cfe0ff', 8, 'center');
+        ctx.globalAlpha = 1;
+        if (o.price != null && o.kind !== 'target') text(ctx, (o.kind === 'sell' ? '+' : '') + o.price, o.x, o.y + 16, afford ? '#ffd23f' : '#ff8080', 8, 'center');
+        text(ctx, o.key, o.x + 10, o.y - 10, '#9fb4e0', 7, 'center');
+        if (hov) info = o;
+      }
+      if (!info) info = ring.spot.tower ? { kind: 'tower', t: ring.spot.tower } : { kind: 'hint' };
+      drawInfo(ctx, info, ring.spot);
+    }
+
+    // Top left: lives, gold, wave.
+    panel(ctx, 4, 4, 170, 20);
+    text(ctx, '♥ ' + S.lives, 12, 14, '#ff7b8a');
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(60, 14, 4, 0, 6.2832); ctx.fill();
+    text(ctx, String(me.gold), 68, 14, '#ffe27a');
+    text(ctx, 'Wave ' + Math.max(0, S.wave + 1) + '/' + S.level.waves.length, 118, 14, '#cfe0ff');
+    // Wave button.
+    const can = S.canCallWave(), hovW = inside(BTN.wave, mouse);
+    panel(ctx, BTN.wave.x, BTN.wave.y, BTN.wave.w, BTN.wave.h, hovW && can, can ? 'rgba(40,90,60,.92)' : 'rgba(14,24,52,.86)');
+    const wl = S.wave < 0 ? 'Start wave 1  [N]' : !can ? (S.wave >= S.level.waves.length - 1 ? 'Final wave!' : 'Wave ' + (S.wave + 1) + ' arriving…')
+      : 'Next wave ' + Math.ceil(S.nextT) + 's  +' + Math.round(S.nextT * 2) + ' gold';
+    text(ctx, wl, BTN.wave.x + BTN.wave.w / 2, BTN.wave.y + 10, '#ffffff', 9, 'center');
+    if (S.wave < 0 && Math.floor(now / 500) % 2) { ctx.strokeStyle = '#ffe27a'; ctx.strokeRect(BTN.wave.x - 1.5, BTN.wave.y - 1.5, BTN.wave.w + 3, BTN.wave.h + 3); }
+    // Speed and pause.
+    panel(ctx, BTN.speed.x, BTN.speed.y, BTN.speed.w, BTN.speed.h, inside(BTN.speed, mouse) || speed === 2);
+    text(ctx, speed === 2 ? '2x' : '1x', BTN.speed.x + 11, BTN.speed.y + 10, speed === 2 ? '#ffe27a' : '#fff', 9, 'center');
+    panel(ctx, BTN.pause.x, BTN.pause.y, BTN.pause.w, BTN.pause.h, inside(BTN.pause, mouse));
+    ctx.fillStyle = '#fff'; ctx.fillRect(BTN.pause.x + 8, BTN.pause.y + 6, 2, 8); ctx.fillRect(BTN.pause.x + 13, BTN.pause.y + 6, 2, 8);
+    // Boss health.
+    const boss = S.enemies.find(e => e.E.boss && !e.dead);
+    if (boss) { text(ctx, boss.E.name, G.W / 2, 32, '#ff9d9d', 9, 'center'); G.Render.hpBar(ctx, G.W / 2, 38, 160, boss.hp / boss.max, '#ff5f5f'); }
+
+    // Bottom left: skills, ball, throw.
+    me.skills.forEach((id, i) => {
+      const b = BTN['sk' + i], sk = G.TrainerData.SKILLS[id], cd = me.cds[i];
+      panel(ctx, b.x, b.y, b.w, b.h, inside(b, mouse) && !cd);
+      text(ctx, sk.name.split(' ').map(w => w[0]).join(''), b.x + 15, b.y + 13, cd ? '#7a7f90' : '#ffffff', 12, 'center');
+      text(ctx, String(i + 1), b.x + 4, b.y + 25, '#9fb4e0', 7);
+      if (cd > 0) {
+        const k = cd / (sk.cd * me.mods.skillCd);
+        ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(b.x + 1, b.y + 1 + (b.h - 2) * (1 - k), b.w - 2, (b.h - 2) * k);
+        text(ctx, String(Math.ceil(cd)), b.x + 15, b.y + 22, '#ffe27a', 8, 'center');
+      }
+      if (inside(b, mouse)) drawTip(ctx, sk.name, sk.desc, b.x, b.y - 4);
+    });
+    const bb = BTN.ball, bk = G.TrainerData.BALLS[me.ball];
+    panel(ctx, bb.x, bb.y, bb.w, bb.h, inside(bb, mouse));
+    ctx.fillStyle = bk.colour; ctx.beginPath(); ctx.arc(bb.x + 15, bb.y + 13, 6, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(bb.x + 15, bb.y + 13, 6, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = '#222'; ctx.fillRect(bb.x + 9, bb.y + 12, 12, 1);
+    text(ctx, '×' + (me.bag[me.ball] || 0), bb.x + 15, bb.y + 25, '#fff', 8, 'center');
+    if (inside(bb, mouse)) drawTip(ctx, bk.name, 'Tab or click to switch ball. ' + Math.round(bk.k * 100) + '% catch power.', bb.x, bb.y - 4);
+    const target = S.enemies.find(e => e.wild && e.weak && !e.inBall && Math.hypot(e.x - me.x, e.y - me.y) <= G.Sim.THROW_R);
+    if (target || S.enemies.some(e => e.wild && e.weak && !e.inBall)) {
+      const tb = BTN.throw;
+      panel(ctx, tb.x, tb.y, tb.w, tb.h, !!target, target ? 'rgba(150,110,20,.92)' : 'rgba(14,24,52,.86)');
+      text(ctx, target ? 'Throw! [Space]' : 'Get closer…', tb.x + tb.w / 2, tb.y + 11, target ? '#fff' : '#9fb4e0', 9, 'center');
+    }
+
+    // Banner (wave n) and toast (messages).
+    const bn = G.Render.banner;
+    if (bn && bn.t > 0) { bn.t -= dt || 1 / 60; ctx.globalAlpha = Math.min(1, bn.t * 2); text(ctx, bn.s, G.W / 2, 74, '#ffffff', 18, 'center'); ctx.globalAlpha = 1; }
+    const tt = G.Render.toast;
+    if (tt && tt.t > 0) {
+      tt.t -= 1 / 60;
+      ctx.font = '700 9px ' + FONT; const w = ctx.measureText(tt.s).width + 16;
+      ctx.globalAlpha = Math.min(1, tt.t * 2);
+      panel(ctx, Math.round(G.W / 2 - w / 2), G.H - 30, Math.round(w), 18);
+      text(ctx, tt.s, G.W / 2, G.H - 21, '#fff', 9, 'center');
+      ctx.globalAlpha = 1;
+    }
+    // First-time hint.
+    if (S.wave < 0 && !S.towers.length && !ring) text(ctx, 'Walk your trainer onto a stone spot to build (WASD / arrows, or tap)', G.W / 2, G.H - 52, '#ffffff', 9, 'center');
+  }
+
+  function drawTip(ctx, title, body, x, y) {
+    ctx.font = '400 8px ' + FONT;
+    const words = body.split(' '), linesOut = []; let line = '';
+    for (const w of words) { if (ctx.measureText(line + w).width > 150) { linesOut.push(line); line = ''; } line += w + ' '; }
+    linesOut.push(line);
+    const h = 14 + linesOut.length * 10;
+    panel(ctx, x, y - h, 164, h);
+    text(ctx, title, x + 6, y - h + 8, '#ffe27a', 9);
+    linesOut.forEach((l, i) => text(ctx, l, x + 6, y - h + 18 + i * 10, '#e6ecff', 8, 'left', 400));
+  }
+
+  /** The panel under the ring menu: what the hovered option does, or the tower's stats. */
+  function drawInfo(ctx, o, spot) {
+    const x = Math.round(G.W / 2 - 150), y = G.H - 74, w = 300, h = 40;
+    let title = '', lines2 = [];
+    const statLine = st => st.role === 'blocker'
+      ? `${st.soldiers} blocker${st.soldiers > 1 ? 's' : ''} · ${Math.round(st.shp)} HP · ${st.sdmg.toFixed(0)} dmg`
+      : `${st.dmg.toFixed(0)} dmg · every ${st.rate.toFixed(2)}s · range ${Math.round(st.range)}${st.radius ? ' · blast ' + Math.round(st.radius) : ''}${st.air ? ' · hits flyers' : ''}`;
+    if (o.kind === 'build') {
+      const L = G.Towers.LINES[o.line], R = G.Towers.ROLES[L.role];
+      title = `${L.name}  ·  ${R.name}  ·  ${G.Types.name(L.type)}`;
+      lines2 = [R.desc, statLine(S.stats({ line: o.line, tier: 1, branch: null, owner: local, spot }))];
+    } else if (o.kind === 'upgrade') {
+      const t = spot.tower;
+      title = `Evolve into ${G.SPECIES_NAME(G.Towers.dexAt(t.line, o.tier))} (tier ${o.tier})`;
+      lines2 = ['Stronger in every way.', statLine(S.stats({ ...t, tier: o.tier }))];
+    } else if (o.kind === 'branch') {
+      title = `${o.br.name} (final tier)`;
+      lines2 = [o.br.desc, statLine(S.stats({ ...spot.tower, tier: 4, branch: o.b }))];
+    } else if (o.kind === 'sell') { title = 'Sell'; lines2 = ['Get back ' + o.price + ' gold (70% of what you spent).']; }
+    else if (o.kind === 'target') { title = 'Target: ' + { first: 'first in line', last: 'last in line', strong: 'strongest' }[o.mode]; lines2 = ['Click to change who this tower attacks.']; }
+    else if (o.kind === 'tower') {
+      const t = o.t, L = G.Towers.LINES[t.line];
+      title = `${G.SPECIES_NAME(G.Towers.dexAt(t.line, t.tier))}  ·  tier ${t.tier}${t.branch != null ? ' · ' + L.branches[t.branch].name : ''}`;
+      lines2 = [statLine(t.st), t.owner === local ? 'Your tower.' : 'A teammate\'s tower.'];
+    } else { title = 'Build spot'; lines2 = ['Pick a Pokémon from your loadout to build here.', spot.kind === 'high' ? 'High ground: +20% range.' : '']; }
+    panel(ctx, x, y, w, h);
+    text(ctx, title, x + 8, y + 9, '#ffe27a', 9);
+    lines2.forEach((l, i) => text(ctx, l, x + 8, y + 21 + i * 10, '#e6ecff', 8, 'left', 400));
+  }
+
+  return { start, stop, active, update, draw, setPaused, get sim() { return S; } };
+})();

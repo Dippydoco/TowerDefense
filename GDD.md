@@ -1,33 +1,23 @@
 # Tower Defense — design
 
-To fill in from your idea. Anything left blank is still open.
+The full design pitch lives in a Claude doc ("Pokémon Tower Defense — Design Pitch"). The decisions so far:
 
-## The pitch
-One or two sentences: what is the game, and what makes it different from other tower defence games?
-
-## Core loop
-What does the player do minute to minute (place towers, upgrade, start waves...)? What happens between runs?
-
-## Towers
-Kinds, costs, upgrades, how they're placed (grid, free placement, slots).
-
-## Enemies
-Kinds, how they move (fixed path, mazing), bosses.
-
-## Maps
-How many, their size, how paths work.
-
-## Economy
-How the player earns and spends money during a run.
-
-## Progression
-What carries over between runs (unlocks, levels, stars)?
-
-## Multiplayer
-Solo only, or co-op with friends (Megamon's friends system could be reused)?
-
-## Look and feel
-Art style, camera, music, controls (mouse, touch, keyboard).
-
-## Open questions
--
+- **Inspiration:** Kingdom Rush (campaign, build spots, region bosses, difficulties) and Bloons (upgrade depth, co-op).
+- **Players are trainers**, not Pokémon: customisable, with permanent levels, 2 skills, a type specialty and an
+  aura (+10% attack speed to nearby towers, teammates' too; auras don't stack). Towers can only be built, upgraded
+  or sold by a trainer standing at the spot, so players run around and split the map in co-op.
+- **Towers:** a loadout of 5 tower Pokémon from your collection, each in one of six roles (Blocker, Splash, Single
+  target, Special, Support, Economy). Roles are templates, so a new tower is mostly data. Upgrading evolves the
+  tower (tiers 1–3), then it picks one of two branches (tier 4). +5% damage per role beyond 3 in the loadout.
+- **Getting Pokémon:** 6 starters, level rewards, and catching: wild Pokémon appear in waves, towers weaken them
+  (they can't be knocked out), then a trainer throws a ball. In co-op a catch goes to everyone. Duplicates give
+  Candy (tower levels). Safari levels and eggs later.
+- **Enemies:** wild Pokémon turned by the Shade, spread by an invented villain team. Types, Defence vs Sp. Def,
+  flying, hidden, evolving partway, splitting, chasing trainers, mini-bosses.
+- **Campaign:** regions framed as gyms, 8 levels + a boss each, 3 stars, Casual / Normal / Veteran (Impossible
+  later), challenge modes. Playable solo or co-op; each level's flag shows how it was beaten.
+- **Co-op:** 1–4 players, shared lives, personal gold, everyone gets credit and catches, lockstep networking.
+- **Progression:** separate from Megamon. Stars → Research; Berries → balls and tower levels; trainer XP → levels.
+- **Main menu:** the world map is the menu.
+- **Art:** Pokémon from Megamon's SpriteCollab sprites; trainers from a Gen 4 paper-doll kit (drawn stand-in
+  for now); maps from a Pokémon-like tileset built in Tiled and hand-polished.

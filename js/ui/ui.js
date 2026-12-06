@@ -1,0 +1,401 @@
+/* ============ ui.js — the menus (HTML over the game canvas) ============
+ * Screens: title → world map (the main menu) → level preview → loadout → the level (canvas) → results.
+ * From the world map: Trainer, Towers, Research, Shop, Field Guide, Co-op, Settings.
+ * Every screen is built fresh from the save each time it opens (G.Save.data), so it always shows what's current.
+ */
+G.UI = (() => {
+  const root = () => document.getElementById('ui');
+  const D = () => G.Save.data;
+
+  /** h('div.class', { attrs / on* handlers }, ...children) — a small element builder. */
+  function h(sel, attrs, ...kids) {
+    const [tag, ...cls] = sel.split('.');
+    const el = document.createElement(tag || 'div');
+    if (cls.length) el.className = cls.join(' ');
+    if (attrs && (attrs.nodeType || typeof attrs !== 'object' || Array.isArray(attrs))) { kids.unshift(attrs); attrs = null; }
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'style') el.style.cssText = v;
+      else if (v === true) el.setAttribute(k, '');
+      else if (v !== false && v != null) el.setAttribute(k, v);
+    }
+    for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+    return el;
+  }
+  const show = (...els) => { root().replaceChildren(...els); };
+  const modal = (...kids) => { const m = h('div.modal-bg', h('div.modal', ...kids)); m.addEventListener('pointerdown', e => { if (e.target === m) m.remove(); }); root().append(m); return m; };
+  const closeModals = () => root().querySelectorAll('.modal-bg').forEach(m => m.remove());
+  const star = (on) => h('span.star' + (on ? '.on' : ''), '★');
+  const typeChip = t => h('span.type', { style: `background:${G.Types.COLOUR[t]}` }, G.Types.name(t));
+  const roleChip = r => h('span.role', { style: `border-color:${G.Towers.ROLES[r].colour};color:${G.Towers.ROLES[r].colour}` }, G.Towers.ROLES[r].name);
+  const berries = n => h('span.berries', h('i.berry'), String(n));
+
+  function setPlaying(on) { document.body.classList.toggle('playing', on); }
+
+  // ---------------- title ----------------
+  function title() {
+    setPlaying(false);
+    const who = h('div.who', 'Checking sign-in…');
+    G.Account.onChange(u => { who.textContent = u ? 'Signed in as ' + u.name : 'Not signed in (your progress saves on this device)'; });
+    const s = h('div.screen.title', { onpointerdown: e => { if (!e.target.closest('a')) worldMap(); } },
+      h('a.hub-link', { href: '/' }, '< All games'),
+      h('div.logo', h('div.logo-main', 'Tower Defense'), h('div.logo-sub', 'Pokémon co-op defence · working title')),
+      h('div.tap', 'Tap to start'),
+      who);
+    show(s);
+  }
+
+  // ---------------- world map (main menu) ----------------
+  let mapArt = null;
+  function drawMapArt() {
+    if (mapArt) return mapArt;
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    const x = c.getContext('2d');
+    let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    x.fillStyle = '#4f8f3a'; x.fillRect(0, 0, 320, 180);
+    for (let i = 0; i < 2000; i++) { x.fillStyle = rnd() < 0.5 ? '#5a9a42' : '#457f33'; x.fillRect(rnd() * 320 | 0, rnd() * 180 | 0, 2, 1); }
+    // River.
+    x.strokeStyle = '#3c6fc4'; x.lineWidth = 9; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(-10, 40); x.bezierCurveTo(80, 60, 120, 20, 200, 70); x.bezierCurveTo(260, 100, 280, 160, 330, 170); x.stroke();
+    x.strokeStyle = '#5b8fe0'; x.lineWidth = 4; x.stroke();
+    // Forest clumps.
+    for (let i = 0; i < 160; i++) {
+      const px = rnd() * 320, py = rnd() * 180;
+      if (G.Levels.LEVELS.some(l => Math.hypot(l.map.x * 3.2 - px, l.map.y * 1.8 - py) < 18)) continue;
+      x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(px + 1, py + 3, 5, 2, 0, 0, 6.28); x.fill();
+      x.fillStyle = rnd() < 0.5 ? '#245f2b' : '#2c6c31'; x.beginPath(); x.arc(px, py - 2, 5, 0, 6.28); x.fill();
+      x.fillStyle = '#3a8a3e'; x.beginPath(); x.arc(px - 1, py - 4, 2.5, 0, 6.28); x.fill();
+    }
+    // The road between levels.
+    x.strokeStyle = '#c8a468'; x.lineWidth = 3; x.setLineDash([4, 3]);
+    x.beginPath(); G.Levels.LEVELS.forEach((l, i) => { const px = l.map.x * 3.2, py = l.map.y * 1.8; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
+    // The Shade over the boss's grove.
+    const b = G.Levels.LEVELS[G.Levels.LEVELS.length - 1];
+    const g = x.createRadialGradient(b.map.x * 3.2, b.map.y * 1.8, 2, b.map.x * 3.2, b.map.y * 1.8, 40);
+    g.addColorStop(0, 'rgba(70,30,110,.55)'); g.addColorStop(1, 'rgba(70,30,110,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 320, 180);
+    mapArt = c.toDataURL();
+    return mapArt;
+  }
+
+  function topBar() {
+    const t = D().trainer;
+    const prev = G.TrainerArt.preview(t.look, 2);
+    return h('div.topbar',
+      h('button.chip.trainer-chip', { onclick: trainerScreen }, prev, h('span', t.name), h('span.lv', 'Lv ' + t.level)),
+      h('div.chip', star(true), ` ${G.Save.starsFree()} / ${G.Save.starsEarned()}`),
+      h('div.chip', berries(D().berries)),
+      h('div.grow'),
+      h('a.chip.hub', { href: '/' }, '< All games'));
+  }
+
+  function worldMap() {
+    setPlaying(false);
+    G.Play.stop();
+    const region = G.Levels.REGIONS[0];
+    const map = h('div.worldmap', { style: `background-image:url(${drawMapArt()})` });
+    let next = null;
+    for (const L of G.Levels.LEVELS) {
+      const rec = D().levels[L.id], open = !L.soon && G.Save.unlocked(L.id);
+      if (open && !rec && !next) next = L;
+      const flag = h('button.flag' + (L.boss ? '.boss' : '') + (open ? '' : '.locked') + (next === L ? '.next' : ''),
+        { style: `left:${L.map.x}%;top:${L.map.y}%`, onclick: () => L.soon ? soonModal(L) : open ? preview(L) : null },
+        h('span.pole'),
+        h('span.cloth', { style: rec ? `background:${G.Levels.DIFFICULTY[rec.best].colour}` : '' }),
+        h('span.label', L.name),
+        rec ? h('span.stars', [1, 2, 3].map(i => star(i <= rec.stars))) : null,
+        rec ? h('span.modes', rec.solo && rec.coop ? h('i.mode.both', { title: 'Beaten solo and in co-op' }) : rec.coop ? h('i.mode.coop', { title: 'Beaten in co-op' }) : h('i.mode.solo', { title: 'Beaten solo' })) : null);
+      map.append(flag);
+    }
+    const bar = h('div.bottombar',
+      h('button.btn', { onclick: trainerScreen }, 'Trainer'),
+      h('button.btn', { onclick: towersScreen }, 'Towers'),
+      h('button.btn', { onclick: researchScreen }, 'Research', G.Save.starsFree() > 0 ? h('i.dot') : null),
+      h('button.btn', { onclick: shopScreen }, 'Shop'),
+      h('button.btn', { onclick: guideScreen }, 'Field Guide'),
+      h('button.btn', { onclick: () => modal(h('h2', 'Co-op'), h('p', 'Play the campaign with up to 3 friends: shared lives, your own gold, everyone keeps their rewards and catches.'), h('p.muted', 'Coming soon.'), h('button.btn.gold', { onclick: closeModals }, 'OK')) }, 'Co-op'),
+      h('button.btn', { onclick: settingsScreen }, 'Settings'));
+    show(h('div.screen.main', topBar(), h('div.region-title', region.name, h('small', region.desc)), map, bar));
+  }
+
+  function soonModal(L) { modal(h('h2', L.name), h('p', L.boss ? 'The Shade gathers here. This region\'s boss level is coming soon.' : 'This level is coming soon.'), h('button.btn.gold', { onclick: closeModals }, 'OK')); }
+
+  // ---------------- level preview ----------------
+  function threats(L) {
+    const es = [...new Set(L.waves.flat().filter(g => g.e).map(g => g.e))].map(k => G.Enemies[k]);
+    const out = [];
+    if (es.some(e => e.fly)) out.push({ k: 'fly', s: 'Flyers: bring towers that hit flyers (Single target, Special, Support).' });
+    if (es.some(e => e.hidden)) out.push({ k: 'hidden', s: 'Hidden enemies: bring a tower that detects (Abra, Gastly), or stand near them.' });
+    if (es.some(e => e.def >= 0.5)) out.push({ k: 'def', s: 'High Defence: Special towers hurt them most.' });
+    if (es.some(e => e.spdef >= 0.5)) out.push({ k: 'spdef', s: 'High Sp. Def: physical towers hurt them most.' });
+    if (es.some(e => e.chase)) out.push({ k: 'chase', s: 'Mankey knock down trainers standing on the path.' });
+    return { es, out };
+  }
+
+  function preview(L, diffSel) {
+    closeModals();
+    const rec = D().levels[L.id];
+    let diff = diffSel || (rec && rec.best) || 'normal';
+    const { es } = threats(L);
+    const diffs = h('div.diffs', Object.entries(G.Levels.DIFFICULTY).map(([k, d]) =>
+      h('button.diff' + (k === diff ? '.on' : ''), { style: `--c:${d.colour}`, onclick: () => preview(L, k) }, d.name, h('small', Math.round(d.hp * 100) + '% health · ' + Math.round(d.reward * 100) + '% rewards'))));
+    modal(
+      h('h2', L.name),
+      h('p', L.desc),
+      h('div.row', rec ? [h('span', [1, 2, 3].map(i => star(i <= rec.stars))), ' Best: ' + G.Levels.DIFFICULTY[rec.best].name] : h('span.muted', 'Not beaten yet')),
+      h('h3', 'Difficulty'), diffs,
+      h('h3', 'Enemies here'),
+      h('div.mons', es.map(e => h('div.mon-card', { title: e.name }, G.Sprites.portrait(e.dex, 1), h('small', e.name)))),
+      h('h3', 'Wild Pokémon seen here'),
+      h('div.mons', L.wild.map(l => { const own = G.Save.owns(l), seen = own || D().seen[l]; const p = G.Sprites.portrait(G.Towers.LINES[l].dex[0], 1); if (!seen) p.classList.add('sil'); return h('div.mon-card', p, h('small', seen ? G.Towers.LINES[l].name : '???'), own ? h('small.owned', 'Caught') : null); })),
+      h('div.actions', h('button.btn', { onclick: closeModals }, 'Back'), h('button.btn.gold', { onclick: () => loadout(L, diff) }, 'Choose loadout >')));
+  }
+
+  // ---------------- loadout ----------------
+  function loadout(L, diff) {
+    closeModals();
+    const d = D();
+    d.loadout = d.loadout.filter(l => G.Save.owns(l)).slice(0, 5);
+    const { out } = threats(L);
+    const bagSize = G.Save.bagSize();
+    let carry = { poke: Math.min(d.bag.poke, bagSize), great: 0, ultra: 0 };
+    const total = () => carry.poke + carry.great + carry.ultra;
+
+    const slots = h('div.slots'), owned = h('div.grid'), cover = h('div.cover'), warn = h('div.warn'), bag = h('div.bag');
+    function render() {
+      slots.replaceChildren(...[0, 1, 2, 3, 4].map(i => {
+        const l = d.loadout[i];
+        if (!l) return h('div.slot.empty', 'Empty');
+        const Ln = G.Towers.LINES[l];
+        return h('button.slot', { onclick: () => { d.loadout.splice(i, 1); render(); } }, G.Sprites.portrait(Ln.dex[0], 1), h('b', Ln.name), roleChip(Ln.role), h('small', 'tap to remove'));
+      }));
+      owned.replaceChildren(...Object.keys(G.Towers.LINES).filter(G.Save.owns).map(l => {
+        const Ln = G.Towers.LINES[l], inL = d.loadout.includes(l);
+        return h('button.card' + (inL ? '.in' : ''), { onclick: () => { if (inL) d.loadout.splice(d.loadout.indexOf(l), 1); else if (d.loadout.length < 5) d.loadout.push(l); render(); } },
+          G.Sprites.portrait(Ln.dex[0], 1), h('b', Ln.name), roleChip(Ln.role), typeChip(Ln.type), h('small', 'Lv ' + d.collection[l].lvl));
+      }));
+      const roles = new Set(d.loadout.map(l => G.Towers.LINES[l].role));
+      const bonus = Math.min(10, Math.max(0, roles.size - 3) * 5);
+      cover.replaceChildren(h('b', 'Roles: '), ...G.Towers.ROLE_ORDER.map(r => h('span.rolepip' + (roles.has(r) ? '.on' : ''), { style: `--c:${G.Towers.ROLES[r].colour}`, title: G.Towers.ROLES[r].name }, G.Towers.ROLES[r].tag)),
+        h('span.muted', bonus ? `  Coverage bonus: +${bonus}% damage` : '  Bring 4+ roles for a damage bonus'));
+      const air = d.loadout.some(l => G.Towers.ROLES[G.Towers.LINES[l].role].air), detect = d.loadout.some(l => G.Towers.LINES[l].detect),
+            spec = d.loadout.some(l => G.Towers.ROLES[G.Towers.LINES[l].role].cat === 'spec');
+      warn.replaceChildren(...out.map(o => {
+        const ok = o.k === 'fly' ? air : o.k === 'hidden' ? detect : o.k === 'def' ? spec : true;
+        return h('div' + (ok ? '.ok' : '.bad'), (ok ? '✓ ' : '! ') + o.s);
+      }));
+      bag.replaceChildren(h('b', `Bag ${total()}/${bagSize}: `), ...Object.entries(G.TrainerData.BALLS).map(([k, b]) => h('span.ballctl',
+        h('button.mini', { onclick: () => { if (carry[k] > 0) carry[k]--; render(); } }, '−'),
+        h('i.ball', { style: `--c:${b.colour}` }), ` ${carry[k]} `, h('small.muted', `(${d.bag[k]})`),
+        h('button.mini', { onclick: () => { if (carry[k] < d.bag[k] && total() < bagSize) carry[k]++; render(); } }, '+'))));
+    }
+    const t = d.trainer;
+    const unlockedSkills = Object.entries(G.TrainerData.SKILLS).filter(([, s]) => s.unlock <= t.level).map(([k]) => k);
+    const skillsRow = h('div.row', h('b', 'Skills: '), ...[0, 1].map(i => h('select', { onchange: e => { t.skills[i] = e.target.value; } },
+      unlockedSkills.map(k => h('option', { value: k, selected: t.skills[i] === k }, G.TrainerData.SKILLS[k].name)))));
+    const specs = Object.entries(G.TrainerData.SPECIALTIES).filter(([, s]) => s.unlock <= t.level).map(([k]) => k);
+    const specRow = h('div.row', h('b', 'Specialty: '), h('select', { onchange: e => { t.specialty = e.target.value; } },
+      specs.map(k => h('option', { value: k, selected: t.specialty === k }, G.Types.name(k)))), h('small.muted', ' +10% damage for towers of this type near you'));
+
+    render();
+    show(h('div.screen.page',
+      h('div.page-head', h('button.btn', { onclick: worldMap }, '< Map'), h('h1', 'Loadout · ' + L.name), h('span.chip', G.Levels.DIFFICULTY[diff].name)),
+      h('div.page-body',
+        h('h3', 'Your 5 towers'), slots, cover, warn,
+        h('h3', 'Your collection'), owned,
+        h('h3', 'Trainer'), skillsRow, specRow, bag),
+      h('div.page-foot', h('button.btn.gold.big', { onclick: () => {
+        if (!d.loadout.length) return;
+        G.Save.save();
+        startLevel(L, diff, { ...carry });
+      } }, 'Start!'))));
+  }
+
+  function startLevel(L, diff, carry) {
+    const d = D();
+    // Balls you carry come out of your stock; what's left comes back at the end (G.Play.finish writes the bag).
+    const stock = { ...d.bag };
+    for (const k of Object.keys(carry)) d.bag[k] -= carry[k];
+    G.Save.save();
+    for (const e of L.waves.flat()) if (e.e) d.enemies[e.e] = true;
+    root().replaceChildren();
+    setPlaying(true);
+    G.Play.start(L, { diff, player: {
+      name: d.trainer.name, look: d.trainer.look, loadout: d.loadout.slice(), skills: d.trainer.skills.slice(), specialty: d.trainer.specialty,
+      research: { ...d.research }, bag: carry, lineBonus: G.Save.lineBonus } });
+    // When the level ends, add the leftover stock back (finish() set d.bag to what was left of `carry`).
+    G.UI._stock = stock; G.UI._carry = carry;
+  }
+
+  // ---------------- pause and results ----------------
+  let pauseEl = null;
+  function pause(on) {
+    if (!G.Play.active()) return;
+    G.Play.setPaused(on);
+    if (pauseEl) { pauseEl.remove(); pauseEl = null; }
+    if (!on) return;
+    pauseEl = h('div.modal-bg', h('div.modal',
+      h('h2', 'Paused'),
+      h('p.muted', 'Move: WASD / arrows or tap · Build: stand on a spot · Skills: 1, 2 · Throw: Space · Next wave: N · Speed: F'),
+      h('div.actions.col',
+        h('button.btn.gold', { onclick: () => pause(false) }, 'Resume'),
+        h('button.btn', { onclick: () => { const S = G.Play.sim; pause(false); restoreBag(true); preview(S.level, S.diff); worldMapBehind(); } }, 'Restart'),
+        h('button.btn', { onclick: () => { pause(false); restoreBag(true); worldMap(); } }, 'Quit to map'))));
+    root().append(pauseEl);
+  }
+  function worldMapBehind() { const m = root().querySelector('.modal-bg'); worldMap(); if (m) root().append(m); }
+  /** Puts the carried balls back. quit: the level was abandoned (all carried balls return). */
+  function restoreBag(quit) {
+    const d = D(), carry = G.UI._carry;
+    if (!carry) return;
+    if (quit) for (const k of Object.keys(carry)) d.bag[k] += carry[k];
+    G.UI._carry = null;
+    G.Play.stop();
+    G.Save.save();
+  }
+
+  function results(r) {
+    // finish() wrote the balls left over into d.bag: add them to what stayed at home.
+    const d = D(), stock = G.UI._stock, carry = G.UI._carry;
+    if (stock && carry) { const left = { ...d.bag }; for (const k of Object.keys(stock)) d.bag[k] = stock[k] - carry[k] + (left[k] || 0); G.UI._carry = null; G.Save.save(); }
+    const caughtList = r.catches.length ? h('div.mons', r.catches.map(c => h('div.mon-card', G.Sprites.portrait(G.Towers.LINES[c.line].dex[0], 1), h('small', G.Towers.LINES[c.line].name), h('small.owned', c.result === 'new' ? 'New tower!' : '+3 Candy')))) : null;
+    const m = modal(
+      h('h2' + (r.won ? '.win' : '.lose'), r.won ? 'Victory!' : 'Defeated'),
+      r.won ? h('div.bigstars', [1, 2, 3].map(i => star(i <= r.stars))) : h('p', `You held out until wave ${r.wave} of ${r.waves}.`),
+      h('div.row.center', berries('+' + r.berries), h('span.chip', '+' + r.xp + ' XP'), r.first ? h('span.chip.gold', 'First clear!') : null),
+      r.ups ? h('p.gold', 'Trainer level up! You are now level ' + D().trainer.level + '.') : null,
+      caughtList ? [h('h3', 'Caught'), caughtList] : null,
+      h('div.actions',
+        h('button.btn', { onclick: () => { closeModals(); preview(r.level, r.diff); worldMapBehind(); } }, 'Play again'),
+        h('button.btn.gold', { onclick: () => { closeModals(); worldMap(); } }, 'World map')));
+    m.addEventListener('pointerdown', e => e.stopPropagation(), true);
+    G.Play.stop();
+    setPlaying(false);
+    worldMapBehindKeep(m);
+  }
+  function worldMapBehindKeep(m) { m.remove(); worldMap(); root().append(m); }
+
+  // ---------------- trainer ----------------
+  function trainerScreen() {
+    const t = D().trainer, LOOKS = G.TrainerData.LOOKS;
+    let face = 0;
+    const prevBox = h('div.preview-box');
+    const redraw = () => prevBox.replaceChildren(G.TrainerArt.preview(t.look, 7, face),
+      h('div.row.center', ...['Front', 'Back', 'Left', 'Right'].map((n, i) => h('button.mini' + (face === i ? '.on' : ''), { onclick: () => { face = i; redraw(); } }, n))));
+    const setL = (k, v) => { t.look[k] = v; G.Save.save(); redraw(); body.replaceChildren(...rows()); };
+    const styles = (label, key, list) => h('div.opt', h('b', label), h('div.choices', list.map((n, i) => h('button.mini' + (t.look[key] === i ? '.on' : ''), { onclick: () => setL(key, i) }, n))));
+    const colours = (key, list) => h('div.choices', list.map((c, i) => h('button.swatch' + (t.look[key] === i ? '.on' : ''), { style: `background:${c}`, onclick: () => setL(key, i) })));
+    const rows = () => [
+      h('div.opt', h('b', 'Name'), h('input', { value: t.name, maxlength: 12, oninput: e => { t.name = e.target.value.trim() || 'Trainer'; G.Save.save(); } })),
+      h('div.opt', h('b', 'Skin'), colours('skin', LOOKS.skin)),
+      styles('Hair', 'hair', LOOKS.hair.styles), colours('hairC', LOOKS.hair.colours),
+      styles('Top', 'top', LOOKS.top.styles), colours('topC', LOOKS.top.colours),
+      styles('Bottom', 'bottom', LOOKS.bottom.styles), colours('bottomC', LOOKS.bottom.colours),
+      styles('Hat', 'hat', LOOKS.hat.styles), colours('hatC', LOOKS.hat.colours),
+      h('div.opt', h('b', 'Bag'), colours('bagC', LOOKS.bag.colours))];
+    const body = h('div.custom', ...rows());
+    redraw();
+    const need = G.TrainerData.xpFor(t.level);
+    const skills = Object.entries(G.TrainerData.SKILLS).map(([k, s]) => h('div.line' + (s.unlock <= t.level ? '' : '.locked'), h('b', s.name), ' ', h('small.muted', s.unlock <= t.level ? s.desc : 'Unlocks at level ' + s.unlock)));
+    const specs = Object.entries(G.TrainerData.SPECIALTIES).map(([k, s]) => s.unlock <= t.level ? typeChip(k) : h('span.type.locked', G.Types.name(k) + ' · Lv ' + s.unlock));
+    show(h('div.screen.page',
+      h('div.page-head', h('button.btn', { onclick: worldMap }, '< Map'), h('h1', 'Trainer')),
+      h('div.page-body.two',
+        h('div', prevBox,
+          h('div.level', h('b', 'Level ' + t.level), h('div.xpbar', h('i', { style: `width:${Math.min(100, t.xp / need * 100)}%` })), h('small.muted', `${t.xp} / ${need} XP`)),
+          h('h3', 'Skills'), skills, h('h3', 'Specialties'), h('div.row.wrap', specs)),
+        h('div', h('h3', 'Customise'), body))));
+  }
+
+  // ---------------- towers (collection) ----------------
+  function towersScreen(sel) {
+    const d = D(), ids = Object.keys(G.Towers.LINES);
+    sel = typeof sel === 'string' ? sel : ids.find(G.Save.owns);
+    const grid = h('div.grid', ids.map(l => {
+      const L = G.Towers.LINES[l], own = G.Save.owns(l), seen = own || d.seen[l];
+      const p = G.Sprites.portrait(L.dex[0], 1); if (!seen) p.classList.add('sil');
+      return h('button.card' + (l === sel ? '.in' : '') + (own ? '' : '.locked'), { onclick: () => towersScreen(l) }, p, h('b', seen ? L.name : '???'), own ? h('small', 'Lv ' + d.collection[l].lvl) : h('small.muted', seen ? 'Seen' : 'Unknown'));
+    }));
+    const L = G.Towers.LINES[sel], R = G.Towers.ROLES[L.role], own = G.Save.owns(sel), c = d.collection[sel];
+    let detail;
+    if (!own && !d.seen[sel]) detail = h('div.detail', h('h2', '???'), h('p.muted', 'Catch this Pokémon in a level to unlock it as a tower.'));
+    else {
+      const cost = own ? G.Save.levelCost(c.lvl) : null;
+      detail = h('div.detail',
+        h('h2', L.name), h('div.row', roleChip(L.role), typeChip(L.type), L.detect ? h('span.chip', 'Detects hidden') : null),
+        h('p', R.desc),
+        h('div.evo', L.dex.filter((v, i, a) => a.indexOf(v) === i).map((dex, i) => [i ? h('span.arrow', '>') : null, h('div.mon-card', G.Sprites.portrait(dex, 2), h('small', G.SPECIES_NAME(dex)))])),
+        h('h3', 'Final tier: choose one'),
+        L.branches.map((b, i) => h('div.branch', h('b', (i ? 'B · ' : 'A · ') + b.name), ' ', h('span.muted', b.desc))),
+        own ? [h('h3', 'Level ' + c.lvl + ' / 10'), h('p.muted', `+${(c.lvl - 1) * 2}% damage and health. Candy: ${c.candy} (from catching it again).`),
+          c.lvl < 10 ? h('button.btn.gold', { disabled: d.berries < cost.berries || c.candy < cost.candy, onclick: () => { d.berries -= cost.berries; c.candy -= cost.candy; c.lvl++; G.Save.save(); towersScreen(sel); } },
+            'Level up: ', berries(cost.berries), ` + ${cost.candy} Candy`) : h('p.gold', 'Max level')]
+          : h('p.muted', 'Seen, not caught yet. Catch it in a level where it appears.'));
+    }
+    show(h('div.screen.page', h('div.page-head', h('button.btn', { onclick: worldMap }, '< Map'), h('h1', 'Towers'), h('div.grow'), berries(d.berries)),
+      h('div.page-body.two', h('div', grid), detail)));
+  }
+
+  // ---------------- research ----------------
+  function researchScreen() {
+    const d = D(), RS = G.TrainerData.RESEARCH, COST = G.TrainerData.RESEARCH_COST;
+    const cols = Object.entries(RS).map(([id, b]) => {
+      const lv = G.Save.research(id);
+      return h('div.rcol', h('h3', b.name), b.nodes.map((n, i) => {
+        const owned = i < lv, nextUp = i === lv, can = nextUp && G.Save.starsFree() >= COST[i];
+        return h('button.rnode' + (owned ? '.owned' : can ? '.can' : ''), { disabled: !can && !owned, onclick: () => { if (can) { d.research[id]++; G.Save.save(); researchScreen(); } } },
+          h('span', n), h('small', owned ? 'Done' : COST[i] + ' ★'));
+      }));
+    });
+    show(h('div.screen.page', h('div.page-head', h('button.btn', { onclick: worldMap }, '< Map'), h('h1', 'Research'), h('div.grow'),
+        h('span.chip', star(true), ` ${G.Save.starsFree()} free`),
+        h('button.btn', { onclick: () => { for (const k of Object.keys(d.research)) d.research[k] = 0; G.Save.save(); researchScreen(); } }, 'Refund all')),
+      h('p.muted.pad', 'Spend stars from levels on permanent upgrades. Refunds are free, so experiment.'),
+      h('div.page-body.rgrid', cols)));
+  }
+
+  // ---------------- shop ----------------
+  function shopScreen() {
+    const d = D();
+    show(h('div.screen.page', h('div.page-head', h('button.btn', { onclick: worldMap }, '< Map'), h('h1', 'Shop'), h('div.grow'), berries(d.berries)),
+      h('div.page-body', h('p.muted', `Balls for catching wild Pokémon. You carry up to ${G.Save.bagSize()} into a level.`),
+        h('div.shop', Object.entries(G.TrainerData.BALLS).map(([k, b]) => h('div.shopitem',
+          h('i.ball.big', { style: `--c:${b.colour}` }), h('b', b.name), h('small.muted', `${Math.round(b.k * 100)}% catch power · you have ${d.bag[k]}`),
+          h('div.row.center', [1, 5].map(n => h('button.btn' + (d.berries >= b.price * n ? '.gold' : ''), { disabled: d.berries < b.price * n, onclick: () => { d.berries -= b.price * n; d.bag[k] += n; G.Save.save(); shopScreen(); } },
+            `Buy ${n} · `, berries(b.price * n))))))))));
+  }
+
+  // ---------------- field guide ----------------
+  function guideScreen() {
+    const d = D();
+    const rows = Object.entries(G.Enemies).map(([k, e]) => {
+      const seen = d.enemies[k];
+      const p = G.Sprites.portrait(e.dex, 1); if (!seen) p.classList.add('sil');
+      const props = [];
+      if (e.fly) props.push('Flying'); if (e.hidden) props.push('Hidden'); if (e.chase) props.push('Knocks down trainers');
+      if (e.def >= 0.5) props.push('High Defence'); if (e.spdef >= 0.5) props.push('High Sp. Def');
+      if (e.evolve) props.push('Evolves at ' + e.evolve.at * 100 + '% of the path'); if (e.split) props.push(`Splits into ${e.split.n} ${G.Enemies[e.split.into].name}`);
+      if (e.boss) props.push('Mini-boss');
+      return h('div.guide-row' + (seen ? '' : '.locked'), p, h('div', h('b', seen ? e.name : '???'), seen ? h('div.row.wrap', e.types.map(typeChip)) : null,
+        seen ? h('small.muted', `Health ${e.hp} · speed ${e.spd}${props.length ? ' · ' + props.join(' · ') : ''}`) : h('small.muted', 'Not met yet')));
+    });
+    show(h('div.screen.page', h('div.page-head', h('button.btn', { onclick: worldMap }, '< Map'), h('h1', 'Field Guide')), h('div.page-body', rows)));
+  }
+
+  // ---------------- settings ----------------
+  function settingsScreen() {
+    show(h('div.screen.page', h('div.page-head', h('button.btn', { onclick: worldMap }, '< Map'), h('h1', 'Settings')),
+      h('div.page-body',
+        h('h3', 'Controls'),
+        h('p', 'Move with WASD / arrow keys, or click / tap where to go. Stand on a stone spot to build there (click the ring, or Z X C V B).'),
+        h('p', 'U upgrade (evolve) · J / K pick the final branch · T target · Delete sell · 1, 2 skills · Space throw a ball · Tab switch ball · N next wave · F speed · P pause.'),
+        h('h3', 'Progress'),
+        h('button.btn.danger', { onclick: () => modal(h('h2', 'Reset progress?'), h('p', 'This deletes your towers, trainer, stars and Berries on this device. It can\'t be undone.'),
+          h('div.actions', h('button.btn', { onclick: closeModals }, 'Cancel'), h('button.btn.danger', { onclick: () => { G.Save.reset(); closeModals(); worldMap(); } }, 'Reset'))) }, 'Reset progress'),
+        h('h3', 'Credits'),
+        h('p.muted', 'Pokémon sprites: PMD SpriteCollab artists (CC BY-NC 4.0), listed in CREDITS-sprites.md. Fonts: m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet (OFL). Pokémon is © Nintendo, Creatures Inc. and GAME FREAK; this is a free, non-profit fan project.'),
+        h('p.muted', 'Version: ' + (G.CHANGELOG[0] ? G.CHANGELOG[0].at : '')))));
+  }
+
+  return { h, title, worldMap, preview, pause, results, setPlaying };
+})();
