@@ -47,8 +47,11 @@ G.Render = (() => {
         tile(x, t, (tx + i) * 16, (ty + j) * 16);
       }
     }
-    for (const [tx, ty, n] of sc.flowers || []) { const f = T.flowers[Math.floor(rnd() * T.flowers.length)]; for (let i = 0; i < n; i++) tile(x, f, (tx + i) * 16, ty * 16); }
-    for (const [tx, ty] of sc.bushes || []) tile(x, T.bushes[Math.floor(rnd() * 2)], tx * 16, ty * 16);
+    // Flower and bush tiles carry their own grass, so one too close to the path or a spot would cover it: skip those.
+    const clear = (tx, ty) => { const cx = tx * 16 + 8, cy = ty * 16 + 8, p = S.posAt(S.nearestD(cx, cy));
+      return Math.hypot(p.x - cx, p.y - cy) > 32 && !S.spots.some(s => Math.hypot(s.x - cx, s.y - cy) < 28); };
+    for (const [tx, ty, n] of sc.flowers || []) { const f = T.flowers[Math.floor(rnd() * T.flowers.length)]; for (let i = 0; i < n; i++) if (clear(tx + i, ty)) tile(x, f, (tx + i) * 16, ty * 16); }
+    for (const [tx, ty] of sc.bushes || []) if (clear(tx, ty)) tile(x, T.bushes[Math.floor(rnd() * 2)], tx * 16, ty * 16);
     for (const f of sc.fences || []) {
       const F = FENCE[f.kind];
       if (!f.h) { for (let i = 0; i < f.w; i++) tile(x, F.line, (f.tx + i) * 16, f.ty * 16); continue; }

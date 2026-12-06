@@ -30,7 +30,12 @@ G.UI = (() => {
   const roleChip = r => h('span.role', { style: `border-color:${G.Towers.ROLES[r].colour};color:${G.Towers.ROLES[r].colour}` }, G.Towers.ROLES[r].name);
   const berries = n => h('span.berries', h('i.berry'), String(n));
 
-  function setPlaying(on) { document.body.classList.toggle('playing', on); }
+  /** While a level is played the menus hide, and the margins around the game show darkened grass. */
+  function setPlaying(on) {
+    document.body.classList.toggle('playing', on);
+    if (on) grass(document.body);
+    else { document.body.style.backgroundImage = ''; }
+  }
 
   // ---------------- grass background (from the map tiles) ----------------
   let grassURL = null;
@@ -70,36 +75,87 @@ G.UI = (() => {
   }
 
   // ---------------- world map (main menu) ----------------
-  let mapArt = null;
-  function drawMapArt() {
-    if (mapArt) return mapArt;
-    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
-    const x = c.getContext('2d');
-    let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    x.fillStyle = '#4f8f3a'; x.fillRect(0, 0, 320, 180);
-    for (let i = 0; i < 2000; i++) { x.fillStyle = rnd() < 0.5 ? '#5a9a42' : '#457f33'; x.fillRect(rnd() * 320 | 0, rnd() * 180 | 0, 2, 1); }
-    // River.
-    x.strokeStyle = '#3c6fc4'; x.lineWidth = 9; x.lineCap = 'round';
-    x.beginPath(); x.moveTo(-10, 40); x.bezierCurveTo(80, 60, 120, 20, 200, 70); x.bezierCurveTo(260, 100, 280, 160, 330, 170); x.stroke();
-    x.strokeStyle = '#5b8fe0'; x.lineWidth = 4; x.stroke();
-    // Forest clumps.
-    for (let i = 0; i < 160; i++) {
-      const px = rnd() * 320, py = rnd() * 180;
-      if (G.Levels.LEVELS.some(l => Math.hypot(l.map.x * 3.2 - px, l.map.y * 1.8 - py) < 18)) continue;
-      x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(px + 1, py + 3, 5, 2, 0, 0, 6.28); x.fill();
-      x.fillStyle = rnd() < 0.5 ? '#245f2b' : '#2c6c31'; x.beginPath(); x.arc(px, py - 2, 5, 0, 6.28); x.fill();
-      x.fillStyle = '#3a8a3e'; x.beginPath(); x.arc(px - 1, py - 4, 2.5, 0, 6.28); x.fill();
-    }
-    // The road between levels.
-    x.strokeStyle = '#c8a468'; x.lineWidth = 3; x.setLineDash([4, 3]);
-    x.beginPath(); G.Levels.LEVELS.forEach((l, i) => { const px = l.map.x * 3.2, py = l.map.y * 1.8; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
-    // The Shade over the boss's grove.
-    const b = G.Levels.LEVELS[G.Levels.LEVELS.length - 1];
-    const g = x.createRadialGradient(b.map.x * 3.2, b.map.y * 1.8, 2, b.map.x * 3.2, b.map.y * 1.8, 40);
-    g.addColorStop(0, 'rgba(70,30,110,.55)'); g.addColorStop(1, 'rgba(70,30,110,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 320, 180);
-    mapArt = c.toDataURL();
-    return mapArt;
+  // ---------------- the world map's art (same tiles and style as the levels) ----------------
+  let mapArt = null, mapArtWaiting = [];
+  const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+  /** Calls done(url) with the world map picture (640 x 360, drawn once). */
+  function drawMapArt(done) {
+    if (mapArt) return done(mapArt);
+    mapArtWaiting.push(done);
+    if (mapArtWaiting.length > 1) return;
+    Promise.all(['assets/tiles/redvoxel.png', 'assets/tiles/ninja-nature.png', 'assets/tiles/ninja-house.png'].map(loadImg)).then(([TS, NAT, HOUSE]) => {
+      const W = 640, H = 360, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x = c.getContext('2d');
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const tile = (t, dx, dy) => TS && x.drawImage(TS, t[0] * 16, t[1] * 16, 16, 16, Math.round(dx), Math.round(dy), 16, 16);
+      const spr = (img, sx, sy, w, h, fx, fy) => img && x.drawImage(img, sx, sy, w, h, Math.round(fx - w / 2), Math.round(fy - h), w, h);
+      const pts = G.Levels.LEVELS.map(l => ({ x: l.map.x / 100 * W, y: l.map.y / 100 * H }));
+      const river = [[-20, 92], [150, 118], [262, 70], [372, 150], [462, 250], [522, 330], [560, 380]];
+      const distTo = (line, px, py) => { let best = 1e9; for (let i = 0; i < line.length - 1; i++) { const [ax, ay] = line[i], [bx, by] = line[i + 1];
+        const l2 = (bx - ax) ** 2 + (by - ay) ** 2, k = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / l2));
+        best = Math.min(best, Math.hypot(ax + (bx - ax) * k - px, ay + (by - ay) * k - py)); } return best; };
+      const road = pts.map(p => [p.x, p.y]);
+      const stroke = (line, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.lineJoin = x.lineCap = 'round'; x.beginPath(); line.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke(); };
+      // Grass.
+      const grassT = [[5, 5], [6, 5], [4, 8], [6, 8]];
+      for (let ty = 0; ty < H; ty += 16) for (let tx = 0; tx < W; tx += 16) tile(grassT[Math.floor(rnd() * 4)], tx, ty);
+      // The river: a soft green bank, a light edge, deep and shallow water, sparkles.
+      stroke(river, 34, '#70c0a0'); stroke(river, 28, '#e4f2ee'); stroke(river, 24, '#3a78c8'); stroke(river, 14, '#5a9ae0');
+      for (let i = 0; i < 70; i++) { const t = rnd(), seg = Math.floor(t * (river.length - 1)), k = t * (river.length - 1) - seg, [ax, ay] = river[seg], [bx, by] = river[seg + 1];
+        x.fillStyle = '#d6ecff'; x.fillRect(Math.round(ax + (bx - ax) * k + (rnd() - 0.5) * 12), Math.round(ay + (by - ay) * k + (rnd() - 0.5) * 12), 2, 1); }
+      // The road between the levels (the same sand as the paths in levels).
+      const sand = document.createElement('canvas'); sand.width = sand.height = 16; if (TS) sand.getContext('2d').drawImage(TS, 64, 80, 16, 16, 0, 0, 16, 16);
+      stroke(road, 18, '#70c0a0'); stroke(road, 14, '#a0d0c0'); stroke(road, 12, '#c4a078'); stroke(road, 10, x.createPattern(sand, 'repeat'));
+      // A wooden bridge where the road crosses the river.
+      for (let i = 0; i < road.length - 1; i++) for (let k = 0; k <= 1; k += 0.01) {
+        const px = road[i][0] + (road[i + 1][0] - road[i][0]) * k, py = road[i][1] + (road[i + 1][1] - road[i][1]) * k;
+        if (distTo(river, px, py) < 2) {
+          const a = Math.atan2(road[i + 1][1] - road[i][1], road[i + 1][0] - road[i][0]);
+          x.save(); x.translate(px, py); x.rotate(a);
+          x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(-18, -6, 36, 14);
+          x.fillStyle = '#9a6438'; x.fillRect(-18, -8, 36, 16);
+          x.fillStyle = '#c08048'; for (let j = -18; j < 18; j += 4) x.fillRect(j, -7, 3, 14);
+          x.fillStyle = '#6a4024'; x.fillRect(-18, -9, 36, 2); x.fillRect(-18, 7, 36, 2);
+          x.restore(); k = 2; i = road.length;
+        }
+      }
+      const P = pts;
+      // Landmarks: home (the house) by Training Grounds, rocks at Mossy Crossing, flowers along Pollen Path,
+      // a fenced orchard at Berry Orchard, dead trees in the Shaded Grove.
+      if (HOUSE) x.drawImage(HOUSE, 192, 0, 64, 48, Math.round(P[0].x - 92), Math.round(P[0].y - 56), 64, 48);
+      if (TS) { x.drawImage(TS, 0, 0, 32, 32, Math.round(P[1].x + 22), Math.round(P[1].y + 6), 32, 32); }
+      for (const [dx, dy] of [[-56, 16], [-40, 16], [24, 18], [40, 18], [56, 2], [-24, 34]]) tile([7, [0, 1, 3, 4][Math.floor(rnd() * 4)]], P[2].x + dx, P[2].y + dy);
+      const ox = P[4].x + 26, oy = P[4].y - 8;
+      const box = { tl: [0, 9], t: [1, 9], tr: [2, 9], l: [0, 10], r: [2, 10], bl: [0, 11], b: [1, 11], br: [2, 11] };
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) {
+        const t = j === 0 ? (i === 0 ? box.tl : i === 3 ? box.tr : box.t) : j === 2 ? (i === 0 ? box.bl : i === 3 ? box.br : box.b) : i === 0 ? box.l : i === 3 ? box.r : null;
+        if (t) tile(t, ox + i * 16, oy + j * 16);
+      }
+      tile([0, 5], ox + 16, oy + 16); tile([0, 5], ox + 32, oy + 16);
+      // Forest: pines and clusters, away from the road, the river and the levels.
+      const trees = [];
+      for (let i = 0; i < 420 && trees.length < 95; i++) {
+        const tx = rnd() * W, ty = 12 + rnd() * (H - 4), big = rnd() < 0.35;
+        if (distTo(road, tx, ty) < (big ? 34 : 26) || distTo(river, tx, ty) < (big ? 34 : 26)) continue;
+        if (P.some(p => Math.hypot(p.x - tx, p.y - ty) < 58)) continue;
+        if (Math.hypot(P[0].x - 60 - tx, P[0].y - 30 - ty) < 46 || Math.hypot(ox + 32 - tx, oy + 24 - ty) < 46) continue;
+        if (trees.some(t => Math.hypot(t.x - tx, t.y - ty) < (big || t.big ? 34 : 20))) continue;
+        trees.push({ x: tx, y: ty, big, dead: Math.hypot(P[5].x - tx, P[5].y - ty) < 120 });
+      }
+      trees.sort((a, b) => a.y - b.y);
+      for (const t of trees) {
+        if (t.dead) spr(NAT, t.big ? 0 : 64, t.big ? 80 : 0, t.big ? 64 : 32, t.big ? 48 : 32, t.x, t.y);   // bare trees near the Shade
+        else if (t.big) spr(NAT, 0, 32, 64, 48, t.x, t.y);
+        else spr(NAT, 32, 0, 32, 32, t.x, t.y);
+      }
+      // The Shade over the boss's grove.
+      const g = x.createRadialGradient(P[5].x, P[5].y, 4, P[5].x, P[5].y, 110);
+      g.addColorStop(0, 'rgba(60,20,100,.6)'); g.addColorStop(1, 'rgba(60,20,100,0)');
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+      mapArt = c.toDataURL();
+      for (const f of mapArtWaiting) f(mapArt);
+      mapArtWaiting = [];
+    });
   }
 
   function topBar() {
@@ -120,7 +176,10 @@ G.UI = (() => {
     setPlaying(false);
     G.Play.stop();
     const region = G.Levels.REGIONS[0];
-    const map = h('div.worldmap', { style: `background-image:url(${drawMapArt()})` });
+    // The map keeps its 16:9 shape (so the flags stay on their spots), centred on grass.
+    const map = h('div.map-art');
+    drawMapArt(url => { map.style.backgroundImage = `url(${url})`; });
+    const holder = grass(h('div.worldmap', map));
     let next = null;
     for (const L of G.Levels.LEVELS) {
       const rec = D().levels[L.id], open = !L.soon && G.Save.unlocked(L.id);
@@ -153,7 +212,7 @@ G.UI = (() => {
       tile('', guideScreen, G.Sprites.portrait(19, 1), 'Field Guide', `${enemiesSeen}/${Object.keys(G.Enemies).length} seen`),
       tile('.soon', () => modal(h('h2', 'Co-op'), h('p', 'Play the campaign with up to 3 friends: shared lives, your own gold, everyone keeps their rewards and catches.'), h('p.muted', 'Coming soon.'), h('div.actions', h('button.btn.gold', { onclick: closeModals }, 'OK'))), coopIcon, 'Co-op', 'Coming soon'),
       tile('', settingsScreen, h('span.big-ico', '⚙\uFE0E'), 'Settings', 'Controls, credits'));
-    show(h('div.screen.main', topBar(), h('div.region-banner.box', h('h2', region.name), h('small', region.desc)), map, dock));
+    show(h('div.screen.main', topBar(), h('div.region-banner.box', h('h2', region.name), h('small', region.desc)), holder, dock));
   }
 
   function soonModal(L) { modal(h('h2', L.name), h('p', L.boss ? 'The Shade gathers here. This region\'s boss level is coming soon.' : 'This level is coming soon.'), h('div.actions', h('button.btn.gold', { onclick: closeModals }, 'OK'))); }

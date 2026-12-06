@@ -13,6 +13,9 @@ html, body { margin: 0; height: 100%; background: #050914; overflow: hidden; col
 body { display: grid; place-items: center; }
 canvas#game { image-rendering: pixelated; touch-action: none; display: block; }
 body:not(.playing) canvas#game { visibility: hidden; position: absolute; }
+body.playing { background-color: #1d5a3c; image-rendering: pixelated; }
+body.playing::before { content: ''; position: fixed; inset: 0; background: rgba(5,10,25,.55); pointer-events: none; }
+canvas#game { position: relative; z-index: 1; box-shadow: 0 0 0 3px var(--edge-out), 0 0 40px rgba(0,0,0,.6); }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
 canvas.mon, canvas.trainer-preview { image-rendering: pixelated; }
@@ -118,7 +121,9 @@ a.pill:hover, button.pill:hover { border-color: var(--gold); }
 .trainer-badge .tb-text small { color: var(--gold); font-size: 16px; }
 .xp-mini { height: 4px; width: 90px; border-radius: 2px; background: var(--shadow); overflow: hidden; margin-top: 2px; }
 .xp-mini i { display: block; height: 100%; background: var(--gold); }
-.worldmap { flex: 1; position: relative; background-size: cover; background-position: center; image-rendering: pixelated; }
+.worldmap { flex: 1; position: relative; display: grid; place-items: center; container-type: size; image-rendering: pixelated; min-height: 0; }
+.worldmap::before { content: ''; position: absolute; inset: 0; background: rgba(5,10,25,.45); }
+.map-art { position: relative; width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; background-size: 100% 100%; image-rendering: pixelated; box-shadow: 0 0 0 3px var(--edge-out), 0 10px 40px rgba(0,0,0,.5); }
 .region-banner { position: absolute; left: 14px; top: 64px; z-index: 2; padding: 8px 16px 10px; }
 .region-banner h2 { font-size: 32px; color: var(--gold); }
 .region-banner small { color: var(--muted); font-size: 18px; font-weight: 400; }

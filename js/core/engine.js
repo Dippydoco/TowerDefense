@@ -1,8 +1,8 @@
 /* ============ engine.js — canvas, game loop and input ============
- * - The game is laid out in W x H game pixels. The canvas itself has the screen's REAL resolution: K device pixels
- *   per game pixel, K a whole number (device pixels, so display scaling like 125% is accounted for), and every frame
- *   is drawn with that transform. Pixel art stays sharp (whole multiples) and text is drawn at full resolution
- *   (G.Engine.font gives sizes that fall on the pixel fonts' grid, so it's never blurry).
+ * - The game is laid out in W x H game pixels and scaled to fill the window (keeping 16:9; the margins show grass).
+ *   The canvas itself has the screen's REAL resolution: K device pixels per game pixel (display scaling like 125% is
+ *   accounted for), and every frame is drawn with that transform. Text is drawn at full resolution (G.Engine.font
+ *   gives sizes that fall on the pixel fonts' grid, so it's never blurry).
  * - The loop runs the game in fixed steps of STEP seconds (steady physics whatever the frame rate), then draws.
  * - Input: G.Input.mouse (in game pixels), G.Input.down(code) for held keys, G.Input.hit(code) for keys pressed
  *   since the last step, and clicks queued for the game.
@@ -18,10 +18,11 @@ G.Engine = (() => {
 
   function fit() {
     const dpr = devicePixelRatio || 1;
-    K = Math.max(1, Math.floor(Math.min(innerWidth * dpr / G.W, innerHeight * dpr / G.H)));
-    canvas.width = G.W * K; canvas.height = G.H * K;
-    canvas.style.width = G.W * K / dpr + 'px';
-    canvas.style.height = G.H * K / dpr + 'px';
+    // Fill the window (not only whole steps: those left wide black borders on many screens).
+    K = Math.max(0.5, Math.min(innerWidth * dpr / G.W, innerHeight * dpr / G.H));
+    canvas.width = Math.round(G.W * K); canvas.height = Math.round(G.H * K);
+    canvas.style.width = canvas.width / dpr + 'px';
+    canvas.style.height = canvas.height / dpr + 'px';
   }
 
   /**

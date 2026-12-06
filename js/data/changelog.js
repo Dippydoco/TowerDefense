@@ -5,6 +5,12 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T16:28Z', v: '0.4.1', title: 'New world map, full-screen levels', new: [
+    'The world map is redrawn in the new art style: a sand road links the levels past the base, a rock ring, flower meadows, a bridge over the river and a fenced berry orchard, ending in the dead trees of the Shaded Grove.'
+  ], fix: [
+    'Levels now fill the whole window instead of leaving large black borders. Any leftover space at the sides shows grass.',
+    'Flowers and bushes no longer grow on top of the path or the build spots.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T16:21Z', v: '0.4.0', title: 'Training Grounds redesigned', new: [
     'Training Grounds has a new hand-made layout: the path winds from the Shade\'s mist around a raised plateau to a red-roofed base, which enemies try to reach.',
     'The plateau is high ground, with stairs and two build spots on top (+20% range). The other build spots sit on sand clearings beside the path.',
