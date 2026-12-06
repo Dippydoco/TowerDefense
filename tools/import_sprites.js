@@ -1,7 +1,7 @@
 /* ============ import_sprites.js — copies the Pokémon sprites this game uses from a Megamon checkout ============
  * Usage:  node tools/import_sprites.js ../Megamon
  *
- * Reads every Pokédex number used in js/data/towers.js and js/data/enemies.js, then:
+ * Reads every Pokédex number used in js/data/towers.js, js/data/enemies.js and the levels' scenery, then:
  *  - copies those Pokémon's animation sheets (ANIMS below) to assets/pokemon/{dex}/
  *  - writes js/data/sprites-meta.js with just their geometry (from Megamon's js/data/sprites-meta.js)
  *  - writes CREDITS-sprites.md with the artist rows for those Pokémon (from Megamon's CREDITS.md)
@@ -16,11 +16,13 @@ const ANIMS = ['Idle', 'Walk', 'Attack', 'Shoot', 'Hurt', 'Faint', 'Sleep'];
 global.G = {};
 require(path.join(ROOT, 'js/data/towers.js'));
 require(path.join(ROOT, 'js/data/enemies.js'));
+require(path.join(ROOT, 'js/data/levels.js'));
 require(path.join(MEGA, 'js/data/sprites-meta.js'));
 
 const dexes = new Set();
 for (const l of Object.values(G.Towers.LINES)) l.dex.forEach(d => dexes.add(d));
 for (const e of Object.values(G.Enemies)) dexes.add(e.dex);
+for (const L of G.Levels.LEVELS) for (const m of (L.scene && L.scene.mons) || []) dexes.add(m.dex);   // scenery Pokémon
 
 const meta = {};
 let files = 0;

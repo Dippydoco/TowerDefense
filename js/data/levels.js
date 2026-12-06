@@ -22,13 +22,40 @@ G.Levels = (() => {
       id: 'v1', region: 'verdant', name: 'Training Grounds', map: { x: 18, y: 72 },
       desc: 'A gentle path through the meadow. Learn to build, upgrade and catch.',
       gold: 260, lives: 20, decor: 11,
-      path: [[-24, 96], [96, 96], [150, 120], [176, 196], [236, 236], [330, 232], [378, 190], [392, 120], [440, 84],
-             [520, 92], [560, 140], [566, 226], [600, 262], [664, 270]],
+      // The path: from the Shade's mist on the left to the base (the house at the end).
+      path: [[-24, 208], [104, 208], [140, 184], [150, 112], [184, 80], [330, 80], [372, 104], [380, 200], [404, 254],
+             [480, 262], [516, 232], [524, 168], [556, 148], [600, 148], [606, 130]],
       spots: [
-        { x: 92, y: 140 }, { x: 128, y: 58 }, { x: 212, y: 168 }, { x: 222, y: 280 }, { x: 290, y: 192 },
-        { x: 300, y: 282 }, { x: 350, y: 132, kind: 'high' }, { x: 430, y: 140 }, { x: 452, y: 40 },
-        { x: 510, y: 150 }, { x: 600, y: 190 }, { x: 528, y: 240 }
+        { x: 72, y: 250 }, { x: 104, y: 150 }, { x: 196, y: 126 }, { x: 236, y: 40 }, { x: 304, y: 40 },
+        { x: 250, y: 140, kind: 'high' }, { x: 302, y: 140, kind: 'high' },
+        { x: 334, y: 232 }, { x: 430, y: 206 }, { x: 446, y: 306 }, { x: 476, y: 170 }, { x: 564, y: 198 }
       ],
+      // Everything drawn on the map, placed by hand (js/game/render.js draws it). Tile coordinates are 16 px.
+      scene: {
+        house: { x: 574, y: 82 },                                        // the base: the path ends at its door
+        plateau: { tx: 14, ty: 7, w: 7, h: 5, stairs: 3 },               // high ground (tiles), stairs in column 3
+        fences: [
+          { kind: 'wood', tx: 0, ty: 9, w: 4 },                          // a fence line (w tiles)
+          { kind: 'wood', tx: 31, ty: 19, w: 3 },
+          { kind: 'white', tx: 34, ty: 16, w: 5, h: 3 }                  // the base's garden (a box w x h)
+        ],
+        flowers: [[2, 5, 3], [8, 18, 2], [17, 19, 3], [27, 8, 2], [31, 2, 3], [35, 13, 2], [22, 13, 2], [12, 15, 2], [36, 19, 2]],
+        bushes: [[4, 3], [5, 3], [26, 18], [10, 21], [30, 14], [38, 9], [19, 16]],
+        // Pine forest around the edges: x, y (feet), 'pine' or 'cluster' (three pines).
+        trees: [
+          [10, 30, 'cluster'], [46, 18, 'pine'], [70, 40, 'pine'], [114, 30, 'cluster'], [24, 112, 'pine'], [40, 150, 'cluster'],
+          [8, 300, 'cluster'], [28, 350, 'pine'], [140, 338, 'cluster'], [190, 300, 'pine'], [214, 352, 'pine'], [262, 330, 'cluster'],
+          [372, 344, 'cluster'], [520, 340, 'cluster'], [600, 330, 'pine'], [630, 224, 'cluster'], [626, 50, 'pine'], [420, 30, 'cluster'],
+          [470, 52, 'pine'], [500, 24, 'pine'], [440, 120, 'pine'], [212, 230, 'pine'], [276, 274, 'pine']
+        ],
+        // Wild Pokémon living here (just scenery): Pokédex no., position, animation, direction (0 down ... 6 left).
+        mons: [
+          { dex: 25, x: 570, y: 286, anim: 'Idle', dir: 7 }, { dex: 133, x: 598, y: 282, anim: 'Idle', dir: 1 },
+          { dex: 43, x: 290, y: 312, anim: 'Sleep', dir: 0 }, { dex: 79, x: 30, y: 262, anim: 'Sleep', dir: 0 },
+          { dex: 12, x: 138, y: 296, anim: 'Idle', dir: 1 }, { dex: 16, x: 486, y: 92, anim: 'Idle', dir: 6 },
+          { dex: 187, x: 412, y: 140, anim: 'Idle', dir: 0 }, { dex: 183, x: 230, y: 214, anim: 'Idle', dir: 2 }
+        ]
+      },
       wild: ['pidgey', 'geodude', 'mareep', 'gastly'],
       waves: [
         [{ e: 'rattata', n: 6, gap: 1.1 }],

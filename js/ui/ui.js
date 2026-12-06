@@ -448,7 +448,7 @@ G.UI = (() => {
         h('button.btn.danger', { onclick: () => modal(h('h2', 'Reset progress?'), h('p', 'This deletes your towers, trainer, stars and Berries on this device. It can\'t be undone.'),
           h('div.actions', h('button.btn', { onclick: closeModals }, 'Cancel'), h('button.btn.danger', { onclick: () => { G.Save.reset(); closeModals(); worldMap(); } }, 'Reset'))) }, 'Reset progress'),
         h('h3', 'Credits'),
-        h('p.muted', 'Trainer sprites: Trainer battlers - Character Customization Resources (Gen 4) by Coffee Cup / Poltergeist. Map tiles: Pokémon-inspired 16x16 tiles by RedVoxel (CC BY-SA 3.0).'),
+        h('p.muted', 'Trainer sprites: Trainer battlers - Character Customization Resources (Gen 4) by Coffee Cup / Poltergeist. Map tiles: Pokémon-inspired 16x16 tiles by RedVoxel (CC BY-SA 3.0); trees and the base\'s house from the Ninja Adventure asset pack by Pixel-boy and AAA (CC0).'),
         h('p.muted', 'Pokémon sprites: PMD SpriteCollab artists (CC BY-NC 4.0), listed in CREDITS-sprites.md. Fonts: m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet (OFL). Pokémon is © Nintendo, Creatures Inc. and GAME FREAK; this is a free, non-profit fan project.'),
         h('p.muted', 'Version: ' + (G.CHANGELOG[0] ? 'v' + G.CHANGELOG[0].v + ' (' + G.CHANGELOG[0].at + ')' : ''))))));
   }

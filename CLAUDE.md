@@ -65,9 +65,13 @@ regenerate `js/data/species.js` names if needed.
   into `assets/trainer/` and writes `js/data/trainer-kit.js`. `js/game/trainer-art.js` stacks a look's layers
   (body, bottom, top, bag, hair, hat) into one cached sheet; the save's look holds style and colour ids from the kit.
   Bike and battle (front/back) sprites aren't imported yet.
-- **Map tiles:** `assets/tiles/redvoxel.png`, RedVoxel's Pokémon-inspired 16x16 tiles (CC BY-SA 3.0). Which tiles
-  are used is listed at the top of the map section of `js/game/render.js`. Trees and build spots are still drawn
-  in code (the tileset has none).
+- **Map tiles:** `assets/tiles/redvoxel.png`, RedVoxel's Pokémon-inspired 16x16 tiles (CC BY-SA 3.0): grass, sand,
+  flowers, bushes, fences, the plateau (cliffs and stairs), sand clearings. Pine trees and the base's house come
+  from the Ninja Adventure pack (CC0, `ninja-nature.png`, `ninja-house.png`). Which pieces are used is listed at the
+  top of the map section of `js/game/render.js`. Build spots are still drawn in code.
+- **Levels are laid out by hand** in `js/data/levels.js` (`scene`: house, plateau, fences, flowers, bushes, trees,
+  and `mons`, wild Pokémon that live on the map as scenery; their sprites come in through `tools/import_sprites.js`).
+  A level without `scene` gets random scenery.
 - Credits for all of it: `CREDITS-sprites.md` and the Settings screen.
 
 Fonts in `assets/fonts` are copies of Megamon's (m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet, OFL).

@@ -14,8 +14,9 @@ The full design is in the design doc (see GDD.md).
   personal gold, gifting, pings, ready check, the solo / co-op / both flags on the world map.
 - **Trainer art:** the Gen 4 kit is in (walk and run). Still to use: its bike sheets (a speed skill?) and its front
   and back battle sprites (trainer card, results screen). Build and throw poses are still faked in code.
-- **Map art:** RedVoxel's tiles are in (grass, sand path, flowers, bushes, fence). Still to do: trees and build
-  spots in a matching style, ledges and water, animated grass, weather and time-of-day tints.
+- **Map art:** Training Grounds is laid out by hand with RedVoxel's tiles and Ninja Adventure trees and house.
+  Still to do: build spots in a matching style, water (Ninja Adventure has a water tileset), ledges, animated
+  grass, weather and time-of-day tints. A level editor (or Tiled) once there are more levels.
   The Ninja Adventure pack (CC0, in the design session's uploads) has sound effects, music and effects to use later.
 - **Balance:** tower costs and damage, enemy health, wave gaps (24 s), catch chance (45% base), rewards.
   The headless test in the design session won Normal with 8 towers and lost Veteran; tune with real play.

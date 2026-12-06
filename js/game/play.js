@@ -20,7 +20,7 @@ G.Play = (() => {
     S = G.Sim.create(level, { diff: o.diff, seed: (Date.now() & 0xffff) + 1, players: [o.player] });
     local = 0; speed = G.Save.data.settings.speed2 ? 2 : 1; paused = false; endT = 0; info = null; lastAxis = [0, 0];
     G.Sprites.preload([...new Set([...o.player.loadout.flatMap(l => G.Towers.LINES[l].dex),
-      ...level.waves.flat().filter(g => g.e).map(g => G.Enemies[g.e].dex), ...level.wild.map(l => G.Towers.LINES[l].dex[0])])]);
+      ...level.waves.flat().filter(g => g.e).map(g => G.Enemies[g.e].dex), ...level.wild.map(l => G.Towers.LINES[l].dex[0]), ...((level.scene && level.scene.mons) || []).map(m => m.dex)])]);
   }
   const active = () => !!S;
   function stop() { S = null; }

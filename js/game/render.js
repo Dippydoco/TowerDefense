@@ -18,11 +18,47 @@ G.Render = (() => {
   TILES.onload = () => { tilesReady = true; };
   TILES.src = 'assets/tiles/redvoxel.png';
   const T = { grass: [[5, 5], [6, 5], [4, 8], [6, 8]], sand: [4, 5],
-              flowers: [[7, 0], [7, 1], [7, 3], [7, 4], [7, 6], [7, 7]], bushes: [[0, 5], [1, 5]], hedge: [1, 6],
+              flowers: [[7, 0], [7, 1], [7, 3], [7, 4]], bushes: [[0, 5], [1, 5]], hedge: [1, 6],
               fence: [1, 9], post: [0, 9] };
   const tile = (x, t, dx, dy) => x.drawImage(TILES, t[0] * 16, t[1] * 16, 16, 16, Math.round(dx), Math.round(dy), 16, 16);
-  /** Resolves once the tiles have loaded (a level waits for it before starting). */
-  const ready = () => new Promise(res => { (function c() { tilesReady || TILES.complete && TILES.naturalWidth ? res() : setTimeout(c, 30); })(); });
+  // From the Ninja Adventure asset pack by Pixel-boy and AAA (CC0): pine trees and the base's house.
+  const NATURE = new Image(), HOUSE = new Image();
+  NATURE.src = 'assets/tiles/ninja-nature.png'; HOUSE.src = 'assets/tiles/ninja-house.png';
+  const SPR = { pine: [NATURE, 32, 0, 32, 32], cluster: [NATURE, 0, 32, 64, 48], house: [HOUSE, 192, 0, 64, 48] };
+  /** Draws a sprite [img, sx, sy, w, h] with its feet (bottom centre) at (fx, fy). */
+  const sprite = (x, sp, fx, fy) => x.drawImage(sp[0], sp[1], sp[2], sp[3], sp[4], Math.round(fx - sp[3] / 2), Math.round(fy - sp[4]), sp[3], sp[4]);
+  // Plateau (high ground) tiles: corners, edges, cliff face, stairs. Sand clearing under build spots (a pixel rect).
+  const PLAT = { tl: [4, 0], t: [5, 0], tr: [6, 0], l: [4, 1], r: [6, 1], bl: [4, 2], b: [5, 2], br: [6, 2], stairs: [5, 1] };
+  const FENCE = { wood: { line: [1, 9], tl: [0, 9], t: [1, 9], tr: [2, 9], l: [0, 10], r: [2, 10], bl: [0, 11], b: [1, 11], br: [2, 11] },
+                  white: { line: [4, 9], tl: [3, 9], t: [4, 9], tr: [5, 9], l: [3, 10], r: [5, 10], bl: [3, 11], b: [4, 11], br: [5, 11] } };
+  const loaded = i => i.complete && i.naturalWidth > 0;
+  /** Resolves once the map art has loaded (a level waits for it before starting). */
+  const ready = () => new Promise(res => { (function c() { loaded(TILES) && loaded(NATURE) && loaded(HOUSE) ? (tilesReady = true, res()) : setTimeout(c, 30); })(); });
+
+  /** A hand-placed scene (level.scene): plateau, clearings, flowers, bushes, fences. Trees and the house come later. */
+  function drawScene(x, S, sc, rnd) {
+    if (sc.plateau) {
+      const { tx, ty, w, h, stairs } = sc.plateau;
+      x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect((tx + 0.3) * 16, (ty + h) * 16, (w - 0.3) * 16, 5);    // shadow below the cliff
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const top = j === 0, bot = j === h - 1, left = i === 0, right = i === w - 1;
+        let t = bot ? (left ? PLAT.bl : right ? PLAT.br : PLAT.b) : top ? (left ? PLAT.tl : right ? PLAT.tr : PLAT.t) : left ? PLAT.l : right ? PLAT.r : T.grass[Math.floor(rnd() * 4)];
+        if (j === h - 2 && i === stairs) t = PLAT.stairs;
+        tile(x, t, (tx + i) * 16, (ty + j) * 16);
+      }
+    }
+    for (const [tx, ty, n] of sc.flowers || []) { const f = T.flowers[Math.floor(rnd() * T.flowers.length)]; for (let i = 0; i < n; i++) tile(x, f, (tx + i) * 16, ty * 16); }
+    for (const [tx, ty] of sc.bushes || []) tile(x, T.bushes[Math.floor(rnd() * 2)], tx * 16, ty * 16);
+    for (const f of sc.fences || []) {
+      const F = FENCE[f.kind];
+      if (!f.h) { for (let i = 0; i < f.w; i++) tile(x, F.line, (f.tx + i) * 16, f.ty * 16); continue; }
+      for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) {
+        const top = j === 0, bot = j === f.h - 1, left = i === 0, right = i === f.w - 1;
+        const t = top ? (left ? F.tl : right ? F.tr : F.t) : bot ? (left ? F.bl : right ? F.br : F.b) : left ? F.l : right ? F.r : null;
+        if (t) tile(x, t, (f.tx + i) * 16, (f.ty + j) * 16);
+      }
+    }
+  }
 
   function buildGround(S) {
     const L = S.level, c = document.createElement('canvas');
@@ -47,6 +83,11 @@ G.Render = (() => {
       x.fillStyle = rnd() < 0.5 ? '#b08460' : '#e8dca0';
       x.fillRect(Math.round(p.x - p.dy / n * off), Math.round(p.y + p.dx / n * off), rnd() < 0.2 ? 2 : 1, 1);
     }
+    if (L.scene) {
+      drawScene(x, S, L.scene, rnd);
+      // Sand clearings under the build spots (not on high ground).
+      for (const s of S.spots) if (s.kind !== 'high') x.drawImage(TILES, 68, 110, 40, 32, Math.round(s.x - 20), Math.round(s.y - 8), 40, 32);
+    } else {
     // Flowers: the tileset's flower tiles, in small patches.
     for (let i = 0; i < 26; i++) {
       const px = Math.floor(rnd() * (G.W - 16)), py = Math.floor(rnd() * (G.H - 16));
@@ -86,6 +127,7 @@ G.Render = (() => {
         x.beginPath(); x.arc(t.x - r * 0.4, t.y - r * 1.2, r * 0.3, 0, 6.2832); x.fill();
       }
     }
+    }
     // Build spots: stone plates (raised and lighter on high ground).
     for (const s of S.spots) {
       const hi = s.kind === 'high';
@@ -95,6 +137,13 @@ G.Render = (() => {
       x.fillStyle = hi ? '#ddd8e8' : '#bdb8c8'; x.beginPath(); x.ellipse(s.x, s.y - (hi ? 2 : 1), 11, 4.5, 0, 0, 6.2832); x.fill();
       x.fillStyle = '#8f8a9c';
       for (const [ox, oy] of [[-9, 0], [9, 0], [0, -4], [0, 4]]) x.fillRect(Math.round(s.x + ox), Math.round(s.y + oy - (hi ? 1 : 0)), 1, 1);
+    }
+    // A scene's base (the house) and trees, back to front.
+    if (L.scene) {
+      const tall = (L.scene.trees || []).map(([tx, ty, k]) => ({ y: ty, f: () => sprite(x, SPR[k], tx, ty) }));
+      if (L.scene.house) tall.push({ y: L.scene.house.y + 48, f: () => x.drawImage(HOUSE, 192, 0, 64, 48, L.scene.house.x, L.scene.house.y, 64, 48) });
+      tall.sort((a, b) => a.y - b.y).forEach(t => t.f());
+      return c;
     }
     // The base at the exit: a little red-roofed hut.
     const end = L.path[L.path.length - 2];
@@ -192,6 +241,11 @@ G.Render = (() => {
     for (const t of S.towers) items.push({ y: t.spot.y, f: () => drawTower(ctx, t, dt) });
     for (const s of S.soldiersAll()) if (s.deadT <= 0) items.push({ y: s.y, f: () => drawSoldier(ctx, s, dt) });
     for (const e of S.enemies) if (!e.dead && !e.inBall) items.push({ y: e.y, f: () => drawEnemy(ctx, e, dt, now) });
+    // Wild Pokémon living on the map (scenery only).
+    for (const m of (S.level.scene && S.level.scene.mons) || []) items.push({ y: m.y, f: () => {
+      const an = anim(m, m.dex); an.loop(m.anim || 'Idle', m.anim === 'Sleep' ? 0.6 : 1); an.dir = m.dir || 0; an.update(dt);
+      G.Sprites.drawShadow(ctx, m.dex, m.x, m.y); an.draw(ctx, m.x, m.y);
+    } });
     for (const p of S.players) items.push({ y: p.y, f: () => drawTrainer(ctx, p, now, p.i === local, p.i === local && !!S.nearSpot(p)) });
     items.sort((a, b) => a.y - b.y).forEach(i => i.f());
 

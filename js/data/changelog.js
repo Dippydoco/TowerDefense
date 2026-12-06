@@ -5,6 +5,11 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T16:21Z', v: '0.4.0', title: 'Training Grounds redesigned', new: [
+    'Training Grounds has a new hand-made layout: the path winds from the Shade\'s mist around a raised plateau to a red-roofed base, which enemies try to reach.',
+    'The plateau is high ground, with stairs and two build spots on top (+20% range). The other build spots sit on sand clearings beside the path.',
+    'New scenery: pine forests, wooden fences, flower beds and a fenced garden by the base, with wild Pokémon living around the map (Pikachu and Eevee in the garden, a sleeping Slowpoke, Butterfree, Hoppip and more). They\'re just scenery and stay out of the fight.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T16:01Z', v: '0.3.2', title: 'Sharp text', fix: [
     'Text was blurry everywhere. The game is now drawn at your screen\'s full resolution, and all text uses the sizes the pixel fonts are designed for, so it\'s sharp in levels and menus, including on screens with display scaling such as 125%.'
   ] },
