@@ -103,7 +103,7 @@ G.UI = (() => {
     const who = h('div.pill.who', 'Checking sign-in…');
     G.Account.onChange(u => { who.textContent = u ? 'Signed in as ' + u.name : 'Not signed in · progress saves on this device'; });
     const parade = h('div.parade', [4, 7, 1, 66, 63, 52].map(d => G.Sprites.portrait(d, 2)));
-    const s = grass(h('div.screen.title', { onpointerdown: e => { if (!e.target.closest('a')) worldMap(); } },
+    const s = grass(h('div.screen.title', { onpointerdown: e => { if (!e.target.closest('a')) { worldMap(); G.Tutorial.intro(); } } },
       h('a.pill.hub-link', { href: '/' }, '< All games'),
       h('div.logo.box', h('div.logo-main', 'Tower Defense'), h('div.logo-sub', 'Pokémon co-op defence · working title')),
       parade,
@@ -303,6 +303,7 @@ G.UI = (() => {
         h('span.pb-mon', G.Sprites.portrait(4, 2)),
         h('span.pb-text', h('b', next ? 'PLAY' : 'PLAY AGAIN'), h('small', target ? target.name : '')))));
     show(h('div.screen.main', holder, topBar(), h('div.region-banner', h('h2', region.name), h('small', region.desc)), h('div.bottom-bar', medals, play)));
+    G.Tutorial.onMap();
   }
 
   function soonModal(L) { modal(h('h2', L.name), h('p', L.boss ? 'The Shade gathers here. This region\'s boss level is coming soon.' : 'This level is coming soon.'), h('div.actions', h('button.btn.gold', { onclick: closeModals }, 'OK'))); }
@@ -400,6 +401,7 @@ G.UI = (() => {
         G.Save.save();
         startLevel(L, diff, { ...carry });
       } }, 'Start!'))));
+    G.Tutorial.menu('loadout');
   }
 
   async function startLevel(L, diff, carry) {
@@ -513,6 +515,7 @@ G.UI = (() => {
           h('div.panel', { style: 'margin-top:14px' }, h('div.level-line', h('b', 'Level ' + t.level), h('div.xpbar', h('i', { style: `width:${Math.min(100, t.xp / need * 100)}%` })), h('small.muted', `${t.xp} / ${need} XP to level ${t.level + 1}`)),
             h('h3', 'Skills'), skills, h('h3', 'Specialties'), h('div.row.wrap', specs))),
         h('div.panel', h('h3', 'Customise'), body))));
+    G.Tutorial.menu('trainer');
   }
 
   // ---------------- towers (collection) ----------------
@@ -559,6 +562,7 @@ G.UI = (() => {
     }
     show(h('div.screen.page', h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Towers'), h('span.pill', `${ids.filter(G.Save.owns).length}/${ids.length} caught`), h('div.grow'), h('span.pill', berries(d.berries))),
       h('div.page-body.two.towers-page', h('div.panel', grid), detail)));
+    G.Tutorial.menu('towers');
   }
 
   // ---------------- research ----------------
@@ -580,6 +584,7 @@ G.UI = (() => {
         h('button.btn.small', { onclick: () => { for (const k of Object.keys(d.research)) d.research[k] = 0; G.Save.save(); researchScreen(); } }, 'Refund all')),
       h('div.page-body', h('p.muted.lede', 'Spend stars from levels on permanent upgrades, in order down each track. Refunds are free, so experiment.'),
         h('div.rgrid', cols))));
+    G.Tutorial.menu('research');
   }
 
   // ---------------- shop ----------------
@@ -591,6 +596,7 @@ G.UI = (() => {
           G.Items.el(G.Items.BALL[k], 2), h('b', b.name), h('div.stats', stat('crit', Math.round(b.k * 100) + '%', 'Catch power'), h('span.stat', { title: 'In your bag' }, G.Items.el(G.Items.BALL[k], 1, 'sm'), h('b', '×' + d.bag[k]))),
           h('div.row.center', [1, 5].map(n => h('button.btn' + (d.berries >= b.price * n ? '.gold' : ''), { disabled: d.berries < b.price * n, onclick: () => { d.berries -= b.price * n; d.bag[k] += n; G.Save.save(); shopScreen(); } },
             `Buy ${n} · `, berries(b.price * n))))))))));
+    G.Tutorial.menu('shop');
   }
 
   // ---------------- field guide ----------------
@@ -605,6 +611,7 @@ G.UI = (() => {
     });
     show(h('div.screen.page', h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Field Guide'), h('span.pill', `${seenN}/${all.length} seen`)),
       h('div.page-body', h('div.ggrid', cards))));
+    G.Tutorial.menu('guide');
   }
 
   // ---------------- settings ----------------
@@ -614,6 +621,8 @@ G.UI = (() => {
     show(h('div.screen.page', h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Settings')),
       h('div.page-body.narrow',
         h('div.panel', h('h3', 'Controls'), h('div.keys', keys.map(([k, a]) => [h('kbd', k), h('span', a)]))),
+        h('div.panel', h('h3', 'Tutorial'), h('div.row', h('span.muted', 'Meet Professor Ryan again: the intro, the Training Grounds lessons and the menu tips.'), h('div.grow'),
+          h('button.btn', { onclick: () => { G.Tutorial.reset(); worldMap(); G.Tutorial.intro(); } }, 'Replay tutorial'))),
         h('div.panel', h('h3', 'Progress'), h('div.row', h('span.muted', 'Delete everything saved on this device.'), h('div.grow'),
           h('button.btn.danger', { onclick: () => modal(h('h2', 'Reset progress?'), h('p', 'This deletes your towers, trainer, stars and Berries on this device. It can\'t be undone.'),
             h('div.actions', h('button.btn', { onclick: closeModals }, 'Cancel'), h('button.btn.danger', { onclick: () => { G.Save.reset(); closeModals(); worldMap(); } }, 'Reset'))) }, 'Reset progress'))),
@@ -621,6 +630,7 @@ G.UI = (() => {
           h('p', h('b', 'Pokémon sprites '), 'PMD SpriteCollab artists (CC BY-NC 4.0), listed in CREDITS-sprites.md.'),
           h('p', h('b', 'Trainer sprites '), 'Character Customization Resources (Gen 4) by Coffee Cup / Poltergeist.'),
           h('p', h('b', 'Map '), 'Pokémon-inspired 16x16 tiles by RedVoxel (CC BY-SA 3.0); trees and the house from the Ninja Adventure pack by Pixel-boy and AAA (CC0).'),
+          h('p', h('b', 'Professor Ryan '), 'Mad Professor by Ian Skelskey.'),
           h('p', h('b', 'Item icons '), 'Pokémon item sprites via the PokéAPI sprites repository.'),
           h('p', h('b', 'Fonts '), 'm6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet (OFL).'),
           h('p.muted', 'Pokémon is © Nintendo, Creatures Inc. and GAME FREAK. This is a free, non-profit fan project. ' + (G.CHANGELOG[0] ? 'Version v' + G.CHANGELOG[0].v + '.' : ''))))));

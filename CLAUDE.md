@@ -47,6 +47,11 @@ a level is played.
   icons: balls, Potion, Repel…, from `assets/items/`), `icons.js` (the 11x11 pixel stat icons: damage, range, health…,
   drawn in code; use them for any stat shown in a menu or the HUD).
 - `js/ui/menu-fx.js` — the animated world map on the main menu (wind, trees, leaves, wandering Pokémon).
+- **Tutorial (Professor Ryan):** every line he says is in `js/data/tutorial.js` (rewrite freely). `js/ui/dialogue.js`
+  draws him visual-novel style (scenes, hint bubbles, pointer); `js/ui/tutorial.js` decides when each part plays
+  (first launch, the Training Grounds the first time, back on the map, each menu's first visit). Progress is in
+  the save's `tut`. His art is the Mad Professor pack by Ian Skelskey (`assets/professor/`, credit required; don't
+  redistribute the files on their own).
 - `js/game/sim.js` — **the level simulation.** Deterministic: driven only by commands (`sim.cmd`), seeded random,
   no clock, no `Math.random()`. Keep it that way: co-op will run it in lockstep on every computer from the same
   commands. Drawing and input never change its state directly.

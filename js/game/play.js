@@ -19,11 +19,12 @@ G.Play = (() => {
     opts = o;
     S = G.Sim.create(level, { diff: o.diff, seed: (Date.now() & 0xffff) + 1, players: [o.player] });
     local = 0; speed = G.Save.data.settings.speed2 ? 2 : 1; paused = false; endT = 0; info = null; lastAxis = [0, 0];
+    G.Tutorial.levelStart(S);
     G.Sprites.preload([...new Set([...o.player.loadout.flatMap(l => G.Towers.LINES[l].dex),
       ...level.waves.flat().filter(g => g.e).map(g => G.Enemies[g.e].dex), ...level.wild.map(l => G.Towers.LINES[l].dex[0]), ...((level.scene && level.scene.mons) || []).map(m => m.dex)])]);
   }
   const active = () => !!S;
-  function stop() { S = null; }
+  function stop() { if (S) G.Tutorial.levelEnd(false); S = null; }
   function setPaused(p) { paused = p; }
 
   // ---------------- HUD layout (game pixels) ----------------
@@ -76,6 +77,9 @@ G.Play = (() => {
 
   function update() {
     if (!S) return;
+    // Professor Ryan is talking: the level waits (and ignores clicks and keys meant for him).
+    if (G.Dialogue.blocking()) { G.Input.clicks.length = 0; return; }
+    if (!paused) G.Tutorial.update(speed / 60);
     const me = S.players[local];
     // Keyboard movement → an 'axis' command whenever it changes.
     const ax = (G.Input.down('KeyD') || G.Input.down('ArrowRight') ? 1 : 0) - (G.Input.down('KeyA') || G.Input.down('ArrowLeft') ? 1 : 0);
@@ -88,7 +92,7 @@ G.Play = (() => {
       if (pressed('Digit2')) S.cmd({ p: local, type: 'skill', slot: 1 });
       if (pressed('Space') || pressed('KeyE')) S.cmd({ p: local, type: 'throw' });
       if (pressed('Tab')) cycleBall();
-      if (pressed('KeyN')) S.cmd({ p: local, type: 'wave' });
+      if (pressed('KeyN') && G.Tutorial.allowWave()) S.cmd({ p: local, type: 'wave' });
       const ring = ringOptions();
       if (ring) for (const o of ring.opts) {
         const code = o.key === 'Del' ? 'Delete' : 'Key' + o.key;
@@ -115,7 +119,7 @@ G.Play = (() => {
   function click(c) {
     if (inside(BTN.pause, c)) return G.UI.pause(true);
     if (inside(BTN.speed, c)) return toggleSpeed();
-    if (inside(BTN.wave, c)) return S.cmd({ p: local, type: 'wave' });
+    if (inside(BTN.wave, c)) return G.Tutorial.allowWave() ? S.cmd({ p: local, type: 'wave' }) : null;
     if (inside(BTN.sk0, c)) return S.cmd({ p: local, type: 'skill', slot: 0 });
     if (inside(BTN.sk1, c)) return S.cmd({ p: local, type: 'skill', slot: 1 });
     if (inside(BTN.ball, c)) return cycleBall();
@@ -139,6 +143,7 @@ G.Play = (() => {
     const berries = Math.round((won ? 60 + stars * 15 + (first ? 40 : 0) : 10 + 5 * Math.max(0, S.wave)) * diff.reward);
     const xp = Math.round((won ? 90 : 30 + 4 * Math.max(0, S.wave)) * diff.reward);
     const catches = S.caught.map(line => ({ line, result: G.Save.caught(line) }));
+    G.Tutorial.levelEnd(won);
     if (won) G.Save.recordWin(S.level.id, stars, S.diff, false);
     save.berries += berries;
     save.bag = { ...me.bag };
@@ -295,7 +300,7 @@ G.Play = (() => {
       ctx.globalAlpha = 1;
     }
     // First-time hint.
-    if (S.wave < 0 && !S.towers.length && !ring) text(ctx, 'Walk your trainer onto a stone spot to build (WASD / arrows, or tap)', G.W / 2, G.H - 52, '#ffffff', 9, 'center');
+    if (S.wave < 0 && !S.towers.length && !ring && !G.Tutorial.active) text(ctx, 'Walk your trainer onto a stone spot to build (WASD / arrows, or tap)', G.W / 2, G.H - 52, '#ffffff', 9, 'center');
   }
 
   function drawTip(ctx, title, body, x, y) {

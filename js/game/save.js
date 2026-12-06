@@ -16,7 +16,8 @@ G.Save = (() => {
       trainer: { name: 'Trainer', level: 1, xp: 0, look: { ...G.TrainerArt.DEFAULT }, skills: ['potion', 'repel'], specialty: 'fire' },
       bag: { poke: 5, great: 0, ultra: 0 },
       loadout: G.Towers.STARTERS.slice(0, 5),
-      research, levels: {}, settings: { speed2: false, motion: true }
+      research, levels: {}, settings: { speed2: false, motion: true },
+      tut: { intro: false, level: false, steps: {}, menus: {}, after: false }   // Professor Ryan's tutorial (js/ui/tutorial.js)
     };
   }
 

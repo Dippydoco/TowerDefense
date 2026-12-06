@@ -5,6 +5,12 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T17:47Z', v: '0.6.0', title: 'Meet Professor Ryan: the tutorial', new: [
+    'Professor Ryan now welcomes new players: a visual-novel style intro explains the Shade and your job, and asks your name.',
+    'The Training Grounds teach the game step by step the first time: moving, building, starting waves, gold, evolving, flyers, wild Pokémon and catching, Potions, speed, hidden Diglett, Mankey and the Snorlax boss. He points at what he\'s talking about, and the level waits while he talks.',
+    'He also says a few words the first time you open Towers, Research, the Shop, the Field Guide, the Trainer screen and the loadout, and sums up what to do next after the Training Grounds.',
+    'Settings has a Replay tutorial button.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T17:10Z', v: '0.5.1', title: 'Waystone level markers', new: [
     'Levels on the world map are marked by waystones with a floating, spinning crystal instead of flags: blue when a level is open, grey while locked, and purple once you\'ve beaten it. Hover one to make it spin faster.',
     'The first time you see a level beaten, its crystal spins hard and turns from blue to purple with a burst of sparkles.'
