@@ -5,6 +5,10 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T17:10Z', v: '0.5.1', title: 'Waystone level markers', new: [
+    'Levels on the world map are marked by waystones with a floating, spinning crystal instead of flags: blue when a level is open, grey while locked, and purple once you\'ve beaten it. Hover one to make it spin faster.',
+    'The first time you see a level beaten, its crystal spins hard and turns from blue to purple with a burst of sparkles.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T17:05Z', v: '0.5.0', title: 'Cleaner menus, stat icons and range previews', new: [
     'Every stat now has an icon: damage, attacks per second, range, blast size, health, speed, Defence, Sp. Def, gold, and effects like slow, burn, stun and sleep.',
     'Range preview: while you hover a Pokémon to build, an evolution or a final branch, its range is drawn around the spot (with the current range dashed when upgrading).',

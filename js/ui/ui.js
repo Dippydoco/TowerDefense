@@ -233,6 +233,31 @@ G.UI = (() => {
       h('a.pill', { href: '/' }, '< All games'));
   }
 
+  // ---------------- level markers: a waystone with a floating crystal ----------------
+  // Blue while the level is open, purple once it's beaten (it spins over the first time you see it beaten),
+  // grey while locked, Shade-pink for a region's boss.
+  const GEM = ['....w....', '...wlc...', '..wllcc..', '.wlllccc.', 'wllllcccc', 'LLLLLDDDD', '.LLLLDDD.', '..LLLDD..', '...LDD...', '....D....'];
+  const STONE = ['....sssssss....', '...swwwgwwws...', '...sssssssss...', '....sksssks....', '....sksssks....', '...sssssssss...', '..swwwwwwwwws..', '..kkkkkkkkkkk..'];
+  const GEM_PAL = {
+    open:   { w: '#ffffff', l: '#a8e8ff', c: '#4fb4ff', L: '#2a7fe0', D: '#1a4aa0' },
+    done:   { w: '#ffffff', l: '#e6c4ff', c: '#b77cff', L: '#8a4ad8', D: '#5a2a9a' },
+    locked: { w: '#e4e8f0', l: '#c8ccd8', c: '#9aa0b0', L: '#747a8a', D: '#4a5060' },
+    boss:   { w: '#ffffff', l: '#ffa8dc', c: '#d04aa0', L: '#8a2a7a', D: '#4a1450' }
+  };
+  const gemURL = st => G.Icons.paint('gem-' + st, GEM, GEM_PAL[st]);
+  const stoneURL = st => G.Icons.paint('stone-' + st, STONE, { s: '#a8b0c0', w: '#dfe4ee', k: '#6a7286', g: GEM_PAL[st].c });
+  function marker(state, spinIn) {
+    const gem = h('img.gem', { src: gemURL(spinIn ? 'open' : state), alt: '', draggable: false });
+    const el = h('span.stop.' + state, { style: `--g:${GEM_PAL[state].c}` },
+      h('span.glow'), h('img.stone', { src: stoneURL(spinIn ? 'open' : state), alt: '', draggable: false }), h('span.float', gem));
+    if (spinIn) {   // just beaten: a hard spin, and it turns purple halfway through
+      el.classList.add('spin-in');
+      setTimeout(() => { gem.src = gemURL('done'); el.querySelector('.stone').src = stoneURL('done'); el.classList.add('burst'); }, 650);
+      setTimeout(() => el.classList.remove('spin-in', 'burst'), 1700);
+    }
+    return el;
+  }
+
   function worldMap() {
     setPlaying(false);
     G.Play.stop();
@@ -250,8 +275,7 @@ G.UI = (() => {
       const num = G.Levels.LEVELS.indexOf(L) + 1;
       const flag = h('button.flag' + (L.boss ? '.boss' : '') + (open ? '' : '.locked') + (next === L ? '.next' : ''),
         { style: `left:${L.map.x}%;top:${L.map.y}%`, onclick: () => L.soon ? soonModal(L) : open ? preview(L) : null },
-        h('span.pole'),
-        h('span.cloth', { style: rec ? `background:${G.Levels.DIFFICULTY[rec.best].colour}` : '' }),
+        marker(!open ? 'locked' : rec ? 'done' : L.boss ? 'boss' : 'open', rec && !rec.spun && (rec.spun = true, G.Save.save(), true)),
         h('span.label', h('span.num', L.boss ? '★' : num), L.name),
         rec ? h('span.stars', [1, 2, 3].map(i => star(i <= rec.stars))) : null,
         rec ? h('span.modes', rec.solo && rec.coop ? h('i.mode.both', { title: 'Beaten solo and in co-op' }, '1+2') : rec.coop ? h('i.mode', { title: 'Beaten in co-op' }, '2P') : h('i.mode', { title: 'Beaten solo' }, '1P')) : null);

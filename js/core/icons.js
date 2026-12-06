@@ -101,6 +101,21 @@ G.Icons = (() => {
     return c;
   }
 
+  /** Any small pixel picture from rows of letters and a palette, with the same dark outline: a data URL. */
+  const painted = {};
+  function paint(key, rows, pal) {
+    if (painted[key]) return painted[key];
+    const W = rows[0].length, H = rows.length, c = document.createElement('canvas'); c.width = W + 2; c.height = H + 2;
+    const x = c.getContext('2d'), at = (i, j) => i >= 0 && j >= 0 && i < W && j < H && rows[j][i] !== '.';
+    x.fillStyle = OUT;
+    for (let j = -1; j <= H; j++) for (let i = -1; i <= W; i++) {
+      if (at(i, j)) continue;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(i + a, j + b))) x.fillRect(i + 1, j + 1, 1, 1);
+    }
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const ch = rows[j][i]; if (ch !== '.') { x.fillStyle = pal[ch]; x.fillRect(i + 1, j + 1, 1, 1); } }
+    return (painted[key] = c.toDataURL());
+  }
+
   /** An <img> of the icon, `scale` × 11 px. */
   function el(name, scale = 2, title) {
     build(name);
@@ -115,5 +130,5 @@ G.Icons = (() => {
     const c = build(name); if (!c) return;
     ctx.drawImage(c, Math.round(x), Math.round(y), 11 * k, 11 * k);
   }
-  return { el, draw, names: Object.keys(ART) };
+  return { el, draw, paint, names: Object.keys(ART) };
 })();

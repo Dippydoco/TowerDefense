@@ -128,16 +128,32 @@ a.pill:hover, button.pill:hover { border-color: var(--gold); }
 .region-banner h2 { font-size: 32px; color: var(--gold); }
 .region-banner small { color: var(--muted); font-size: 18px; font-weight: 400; }
 .flag { position: absolute; transform: translate(-50%, -100%); background: none; border: 0; display: flex; flex-direction: column; align-items: center; padding: 0; }
-.flag .pole { width: 3px; height: 30px; background: #5a3a20; box-shadow: 1px 0 0 #2b1a0c; }
-.flag .cloth { position: absolute; top: 2px; left: calc(50% + 1px); width: 22px; height: 14px; background: #d8463a; clip-path: polygon(0 0, 100% 30%, 0 100%); }
+/* Waystone marker: stone 17x10 and crystal 11x12 (with outline), drawn at 3x */
+.stop { position: relative; width: 51px; height: 74px; display: block; }
+.stop img { position: absolute; image-rendering: pixelated; pointer-events: none; }
+.stop .stone { left: 0; bottom: 0; width: 51px; height: 30px; }
+.stop .float { position: absolute; left: 9px; bottom: 30px; width: 33px; height: 36px; animation: hover 1.8s ease-in-out infinite alternate; }
+.stop .gem { left: 0; top: 0; width: 33px; height: 36px; animation: gemspin 3.2s linear infinite; filter: drop-shadow(0 0 6px var(--g)); }
+.stop .glow { position: absolute; left: 50%; bottom: 20px; width: 46px; height: 16px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, var(--g), transparent); opacity: .55; animation: glowp 1.8s ease-in-out infinite alternate; }
+.stop.locked .gem { animation: none; filter: none; }
+.stop.locked .glow { display: none; }
+.stop.locked .float { animation: none; }
+.flag:hover .stop:not(.locked) .gem { animation-duration: .45s; }
+.stop.spin-in .gem { animation: gemspin .22s linear infinite; }
+.stop.burst::after { content: ''; position: absolute; left: 50%; top: 22px; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%);
+  box-shadow: 0 -26px 0 2px #e6c4ff, 18px -18px 0 1px #b77cff, 26px 0 0 2px #e6c4ff, 18px 18px 0 1px #b77cff, 0 26px 0 2px #e6c4ff, -18px 18px 0 1px #b77cff, -26px 0 0 2px #e6c4ff, -18px -18px 0 1px #b77cff;
+  animation: burst .9s ease-out forwards; }
+@keyframes gemspin { 0% { transform: scaleX(1); } 25% { transform: scaleX(.12); } 50% { transform: scaleX(-1); } 75% { transform: scaleX(-.12); } 100% { transform: scaleX(1); } }
+@keyframes hover { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+@keyframes glowp { from { opacity: .35; } to { opacity: .7; } }
+@keyframes burst { from { opacity: 1; transform: translate(-50%, -50%) scale(.4); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.6); } }
 .flag .label { margin-top: 2px; padding: 3px 10px; border-radius: 30px; background: rgba(10,20,50,.92); border: 2px solid var(--edge); box-shadow: 0 0 0 2px var(--edge-out); font-weight: 700; font-size: 16px; white-space: nowrap; text-shadow: 1px 1px 0 var(--shadow); }
 .flag .num { color: var(--gold); margin-right: 5px; }
 .flag .stars { margin-top: 2px; padding: 0 6px; border-radius: 6px; background: rgba(10,20,50,.75); }
-.flag .modes { position: absolute; top: -4px; left: calc(50% - 28px); }
+.flag .modes { position: absolute; top: 50px; left: calc(50% + 24px); }
 .flag:hover .label { border-color: var(--gold); }
-.flag.locked { filter: grayscale(1) brightness(.75); cursor: default; }
+.flag.locked { cursor: default; } .flag.locked .label { filter: grayscale(1) brightness(.75); }
 .flag.locked:hover .label { border-color: var(--edge); }
-.flag.boss .cloth { background: #6b2a9a; }
 .flag.next .label { border-color: var(--gold); animation: pulse 1s ease-in-out infinite alternate; }
 .mode { display: inline-block; min-width: 18px; padding: 0 3px; border-radius: 4px; background: var(--box2); border: 2px solid var(--edge); font-size: 16px; font-weight: 700; font-style: normal; line-height: 14px; text-align: center; }
 .mode.both { background: var(--gold); color: #3a2300; border-color: #fff7d6; }
@@ -301,12 +317,8 @@ a.pill:hover, button.pill:hover { border-color: var(--gold); }
 /* Version, bottom right */
 #version { position: fixed; right: 6px; bottom: 4px; z-index: 20; font-size: 16px; font-weight: 700; color: rgba(207,224,255,.6); pointer-events: none; text-shadow: 1px 1px 0 #000; }
 
-/* The living map: animation layer over the map art, flags flapping in the wind. */
+/* The living map: animation layer over the map art. */
 .map-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
-.flag .cloth { transform-origin: 0 50%; animation: flap 1.1s ease-in-out infinite alternate; }
-.flag:nth-of-type(2n) .cloth { animation-duration: .9s; animation-delay: -.4s; }
-.flag:nth-of-type(3n) .cloth { animation-duration: 1.3s; animation-delay: -.7s; }
-@keyframes flap { 0% { transform: scaleX(1) skewY(0); } 50% { transform: scaleX(.86) skewY(6deg); } 100% { transform: scaleX(.95) skewY(-4deg); } }
 
 
 /* ---------- stats with icons ---------- */
