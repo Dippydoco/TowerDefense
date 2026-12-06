@@ -394,7 +394,7 @@ G.UI = (() => {
           h('div.actions', h('button.btn', { onclick: closeModals }, 'Cancel'), h('button.btn.danger', { onclick: () => { G.Save.reset(); closeModals(); worldMap(); } }, 'Reset'))) }, 'Reset progress'),
         h('h3', 'Credits'),
         h('p.muted', 'Pokémon sprites: PMD SpriteCollab artists (CC BY-NC 4.0), listed in CREDITS-sprites.md. Fonts: m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet (OFL). Pokémon is © Nintendo, Creatures Inc. and GAME FREAK; this is a free, non-profit fan project.'),
-        h('p.muted', 'Version: ' + (G.CHANGELOG[0] ? G.CHANGELOG[0].at : '')))));
+        h('p.muted', 'Version: ' + (G.CHANGELOG[0] ? 'v' + G.CHANGELOG[0].v + ' (' + G.CHANGELOG[0].at + ')' : '')))));
   }
 
   return { h, title, worldMap, preview, pause, results, setPlaying };

@@ -12,6 +12,16 @@
     });
     G.UI.title();
   });
+  // Version and when it was updated, in the bottom-right corner (from the newest changelog entry).
+  const last = G.CHANGELOG[0];
+  if (last) {
+    const el = document.createElement('div');
+    el.id = 'version';
+    const t = new Date(last.at || last.d);
+    el.textContent = 'v' + (last.v || '?') + ' · updated ' + t.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    el.title = last.title;
+    document.body.append(el);
+  }
   // Don't let the page scroll or the browser's menu appear while playing.
   addEventListener('keydown', e => { if (G.Play.active() && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); });
   document.getElementById('game').addEventListener('contextmenu', e => e.preventDefault());

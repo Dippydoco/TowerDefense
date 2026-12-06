@@ -9,7 +9,9 @@ separate from Megamon in code, mechanics and progression. It shares only the sig
 - Commit with NO "Co-Authored-By" line or any AI signature.
 - Only push when asked.
 - Every game change or fix gets a `js/data/changelog.js` entry, in English only, with an `at` UTC time from
-  `date -u +%Y-%m-%dT%H:%MZ`. Server, database and cost changes don't go in it.
+  `date -u +%Y-%m-%dT%H:%MZ` and a `v` version number (raise the last number for fixes and small changes, the
+  middle one for big updates). The newest entry is the version shown in the corner and on the hub.
+  Server, database and cost changes don't go in it.
 - No paid services. Never enable Firebase Identity Platform.
 - Read `GDD.md` (the design) and `TODO.md` before starting work.
 

@@ -1,9 +1,14 @@
 /* ============ changelog.js — what changed in the game, for players ============
  * Newest first. Every game change or fix gets an entry, in English, with `at` = the UTC time from
- * `date -u +%Y-%m-%dT%H:%MZ`. Server, database and cost changes don't go here.
+ * `date -u +%Y-%m-%dT%H:%MZ` and `v` = the new version number (raise the last number for fixes and small changes,
+ * the middle one for big updates). Server, database and cost changes don't go here.
+ * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
-  { d: '2026-12-06', at: '2026-12-06T14:55Z', title: 'The base game', new: [
+  { d: '2026-12-06', at: '2026-12-06T15:03Z', v: '0.2.1', title: 'Version number', new: [
+    'The bottom-right corner shows the game\'s version and when it was last updated.'
+  ] },
+  { d: '2026-12-06', at: '2026-12-06T14:55Z', v: '0.2.0', title: 'The base game', new: [
     'A world map main menu for the first region, Verdant Woods, with one playable level (Training Grounds) and the rest marked as coming soon.',
     'You play as a trainer who runs around the map: stand on a stone spot to build a tower there, upgrade it to evolve it, and pick one of two final branches.',
     'Twelve tower Pokémon in six roles (Blocker, Splash, Single target, Special, Support, Economy). You start with six and bring five into each level.',
@@ -11,7 +16,7 @@ G.CHANGELOG = [
     'Enemies use Pokémon types, Defence and Sp. Def, and some fly, hide, evolve partway (Magikarp!), split apart or knock trainers down. A Snorlax guards the final wave.',
     'Three difficulties, stars, trainer levels, skills and specialties, a trainer you can customise, research with stars, a ball shop, a Field Guide, and tower levels raised with Candy.'
   ] },
-  { d: '2026-12-06', at: '2026-12-06T11:28Z', title: 'The project begins', new: [
+  { d: '2026-12-06', at: '2026-12-06T11:28Z', v: '0.1.0', title: 'The project begins', new: [
     'A title screen, and a button back to the game hub. You stay signed in with the same account as Megamon.'
   ] }
 ];
