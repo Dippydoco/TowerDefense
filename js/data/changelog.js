@@ -5,6 +5,12 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T15:55Z', v: '0.3.1', title: 'A cleaner look for the menus', chg: [
+    'New title screen on Pokémon-style grass, with the starter Pokémon.',
+    'The main menu has a trainer badge with your level, your stars, Berries and balls in one bar, and a row of tiles under the map: Play (the next level), then Trainer, Towers, Research, Shop, Field Guide, Co-op and Settings, each showing something useful (towers caught, stars to spend...). Level flags are numbered.',
+    'Every screen and window uses the same boxes, buttons and panels, in the style of Megamon. The buttons and ring menu in a level match too, and your name no longer hides behind the ring menu.',
+    'On short screens such as phones held sideways, the menu tiles become a single row you can scroll.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T15:46Z', v: '0.3.0', title: 'New trainer and map art', new: [
     'Your trainer now uses proper Pokémon-style sprites, with walking and running animations in all four directions.',
     'Many more ways to customise your trainer: boy or girl, 4 skin tones, 8 hairstyles in up to 11 colours, 21 tops, 17 bottoms, 18 hats and 3 bags, most in several colours. Your old look was replaced with a default one, so pick a new look in the Trainer screen.',

@@ -54,7 +54,7 @@ G.Play = (() => {
       opts.push({ kind: 'sell', price: S.refund(t), key: 'Del' });
     }
     // Spread around the spot (an arc above it), kept on screen.
-    const n = opts.length, R = 34;
+    const n = opts.length, R = 40;
     opts.forEach((o, i) => {
       const a = n === 1 ? -Math.PI / 2 : Math.PI + (i / (n - 1)) * Math.PI;
       o.x = Math.max(16, Math.min(G.W - 16, spot.x + Math.cos(a) * R * 1.15));
@@ -153,9 +153,19 @@ G.Play = (() => {
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(s, Math.round(x), Math.round(y) + 1);
     ctx.fillStyle = col; ctx.fillText(s, Math.round(x), Math.round(y));
   }
-  function panel(ctx, x, y, w, h, hover = false, col = 'rgba(14,24,52,.86)') {
-    ctx.fillStyle = col; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = hover ? '#ffe27a' : 'rgba(244,248,255,.85)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  /** A rounded rectangle path. */
+  function rr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+  // Box colours (as Megamon's menus): blue, and green / gold for buttons that want attention.
+  const TINT = { blue: ['#2c519f', '#1a3170'], green: ['#3fa86a', '#1d6a40'], gold: ['#e8a828', '#9a6410'], dim: ['#243458', '#151f3c'] };
+  /** A HUD box: dark outer ring, gradient, white edge, light inner line (gold edge when hovered). */
+  function panel(ctx, x, y, w, h, hover = false, tint = 'blue') {
+    const t = TINT[tint] || TINT.blue;
+    rr(ctx, x - 1, y - 1, w + 2, h + 2, 5); ctx.fillStyle = '#0b1838'; ctx.fill();
+    const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, t[0]); g.addColorStop(1, t[1]);
+    rr(ctx, x, y, w, h, 4); ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = 1;
+    rr(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 4); ctx.strokeStyle = hover ? '#ffd23f' : '#f4f8ff'; ctx.stroke();
+    rr(ctx, x + 1.5, y + 1.5, w - 3, h - 3, 3); ctx.strokeStyle = 'rgba(91,131,214,.7)'; ctx.stroke();
   }
   function mini(ctx, dex, x, y, k = 0.75) {           // a small Pokémon picture centred at (x, y)
     const m = G.Sprites.animMeta(dex, 'Idle'), s = G.Sprites.sheet(dex, 'Idle');
@@ -179,9 +189,12 @@ G.Play = (() => {
       for (const o of ring.opts) {
         const hov = Math.hypot(o.x - mouse.x, o.y - mouse.y) <= 12;
         const afford = o.kind === 'sell' || o.kind === 'target' || me.gold >= o.price;
-        ctx.fillStyle = hov ? '#2b4c9a' : 'rgba(14,24,52,.9)';
-        ctx.beginPath(); ctx.arc(o.x, o.y, 12, 0, 6.2832); ctx.fill();
-        ctx.strokeStyle = hov ? '#ffe27a' : afford ? '#f4f8ff' : '#7a7f90'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#0b1838'; ctx.beginPath(); ctx.arc(o.x, o.y, 13.5, 0, 6.2832); ctx.fill();
+        const g = ctx.createLinearGradient(0, o.y - 12, 0, o.y + 12);
+        g.addColorStop(0, hov ? '#3d67c0' : '#2c519f'); g.addColorStop(1, hov ? '#26468f' : '#1a3170');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(o.x, o.y, 12, 0, 6.2832); ctx.fill();
+        ctx.strokeStyle = hov ? '#ffd23f' : afford ? '#f4f8ff' : '#7a7f90'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = 'rgba(91,131,214,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(o.x, o.y, 10, 0, 6.2832); ctx.stroke();
         ctx.globalAlpha = afford ? 1 : 0.45;
         if (o.kind === 'build') mini(ctx, G.Towers.LINES[o.line].dex[0], o.x, o.y);
         else if (o.kind === 'upgrade') mini(ctx, G.Towers.dexAt(o.line, o.tier), o.x, o.y);
@@ -205,13 +218,13 @@ G.Play = (() => {
     text(ctx, 'Wave ' + Math.max(0, S.wave + 1) + '/' + S.level.waves.length, 118, 14, '#cfe0ff');
     // Wave button.
     const can = S.canCallWave(), hovW = inside(BTN.wave, mouse);
-    panel(ctx, BTN.wave.x, BTN.wave.y, BTN.wave.w, BTN.wave.h, hovW && can, can ? 'rgba(40,90,60,.92)' : 'rgba(14,24,52,.86)');
+    panel(ctx, BTN.wave.x, BTN.wave.y, BTN.wave.w, BTN.wave.h, hovW && can, can ? 'green' : 'dim');
     const wl = S.wave < 0 ? 'Start wave 1  [N]' : !can ? (S.wave >= S.level.waves.length - 1 ? 'Final wave!' : 'Wave ' + (S.wave + 1) + ' arriving…')
       : 'Next wave ' + Math.ceil(S.nextT) + 's  +' + Math.round(S.nextT * 2) + ' gold';
     text(ctx, wl, BTN.wave.x + BTN.wave.w / 2, BTN.wave.y + 10, '#ffffff', 9, 'center');
     if (S.wave < 0 && Math.floor(now / 500) % 2) { ctx.strokeStyle = '#ffe27a'; ctx.strokeRect(BTN.wave.x - 1.5, BTN.wave.y - 1.5, BTN.wave.w + 3, BTN.wave.h + 3); }
     // Speed and pause.
-    panel(ctx, BTN.speed.x, BTN.speed.y, BTN.speed.w, BTN.speed.h, inside(BTN.speed, mouse) || speed === 2);
+    panel(ctx, BTN.speed.x, BTN.speed.y, BTN.speed.w, BTN.speed.h, inside(BTN.speed, mouse), speed === 2 ? 'gold' : 'blue');
     text(ctx, speed === 2 ? '2x' : '1x', BTN.speed.x + 11, BTN.speed.y + 10, speed === 2 ? '#ffe27a' : '#fff', 9, 'center');
     panel(ctx, BTN.pause.x, BTN.pause.y, BTN.pause.w, BTN.pause.h, inside(BTN.pause, mouse));
     ctx.fillStyle = '#fff'; ctx.fillRect(BTN.pause.x + 8, BTN.pause.y + 6, 2, 8); ctx.fillRect(BTN.pause.x + 13, BTN.pause.y + 6, 2, 8);
@@ -242,7 +255,7 @@ G.Play = (() => {
     const target = S.enemies.find(e => e.wild && e.weak && !e.inBall && Math.hypot(e.x - me.x, e.y - me.y) <= G.Sim.THROW_R);
     if (target || S.enemies.some(e => e.wild && e.weak && !e.inBall)) {
       const tb = BTN.throw;
-      panel(ctx, tb.x, tb.y, tb.w, tb.h, !!target, target ? 'rgba(150,110,20,.92)' : 'rgba(14,24,52,.86)');
+      panel(ctx, tb.x, tb.y, tb.w, tb.h, !!target, target ? 'gold' : 'dim');
       text(ctx, target ? 'Throw! [Space]' : 'Get closer…', tb.x + tb.w / 2, tb.y + 11, target ? '#fff' : '#9fb4e0', 9, 'center');
     }
 

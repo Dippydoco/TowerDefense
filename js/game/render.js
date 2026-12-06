@@ -192,7 +192,7 @@ G.Render = (() => {
     for (const t of S.towers) items.push({ y: t.spot.y, f: () => drawTower(ctx, t, dt) });
     for (const s of S.soldiersAll()) if (s.deadT <= 0) items.push({ y: s.y, f: () => drawSoldier(ctx, s, dt) });
     for (const e of S.enemies) if (!e.dead && !e.inBall) items.push({ y: e.y, f: () => drawEnemy(ctx, e, dt, now) });
-    for (const p of S.players) items.push({ y: p.y, f: () => drawTrainer(ctx, p, now, p.i === local) });
+    for (const p of S.players) items.push({ y: p.y, f: () => drawTrainer(ctx, p, now, p.i === local, p.i === local && !!S.nearSpot(p)) });
     items.sort((a, b) => a.y - b.y).forEach(i => i.f());
 
     // Purified enemies running off, fading.
@@ -318,11 +318,11 @@ G.Render = (() => {
     if (e.burn) { if (Math.random() < 0.2) parts.push({ x: e.x + (Math.random() - 0.5) * 10, y: e.y - Math.random() * h, vx: 0, vy: -18, life: 0.4, t: 0, col: '#ff9d4d', g: 0 }); }
   }
 
-  function drawTrainer(ctx, p, now, mine) {
+  function drawTrainer(ctx, p, now, mine, ringOpen) {
     const frame = p.moving ? Math.floor(now * 8) % 4 : 0;
     G.TrainerArt.draw(ctx, p.x, p.y, p.look, { face: p.face, frame, moving: p.moving, down: p.downT > 0 });
     ctx.font = '700 8px m6x11, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const label = p.downT > 0 ? 'Knocked down ' + Math.ceil(p.downT) : p.name;
+    const label = p.downT > 0 ? 'Knocked down ' + Math.ceil(p.downT) : ringOpen ? '' : p.name;
     ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(label, Math.round(p.x), Math.round(p.y - 27));
     ctx.fillStyle = mine ? '#ffffff' : '#bfe0ff'; ctx.fillText(label, Math.round(p.x), Math.round(p.y - 28));
     if (p.downT > 0) for (let i = 0; i < 3; i++) { const a = now * 4 + i * 2.1; ctx.fillStyle = '#ffd23f'; ctx.fillRect(Math.round(p.x + Math.cos(a) * 7), Math.round(p.y - 12 + Math.sin(a) * 2), 2, 2); }
