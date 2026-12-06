@@ -123,7 +123,32 @@ G.UI = (() => {
       // Landmarks: home (the house) by Training Grounds, rocks at Mossy Crossing, flowers along Pollen Path,
       // a fenced orchard at Berry Orchard, dead trees in the Shaded Grove.
       if (HOUSE) x.drawImage(HOUSE, 192, 0, 64, 48, Math.round(P[0].x - 92), Math.round(P[0].y - 56), 64, 48);
-      if (TS) { x.drawImage(TS, 0, 0, 32, 32, Math.round(P[1].x + 22), Math.round(P[1].y + 6), 32, 32); }
+      // The rock ring: cut out of its grass (so it sits flush on the map's grass), placed clear of the road.
+      let ring = null;
+      if (TS) {
+        const rc = document.createElement('canvas'); rc.width = rc.height = 32;
+        const rx = rc.getContext('2d'); rx.drawImage(TS, 0, 0, 32, 32, 0, 0, 32, 32);
+        const id = rx.getImageData(0, 0, 32, 32), px = id.data, at = (i, j) => (j * 32 + i) * 4;
+        const isGrass = o => (px[o] === 64 && px[o + 1] === 176 && px[o + 2] === 128) || (px[o] === 24 && px[o + 1] === 160 && px[o + 2] === 104);
+        const isMint = o => px[o] === 112 && px[o + 1] === 192 && px[o + 2] === 160;
+        const rock = (i, j) => { if (i < 0 || j < 0 || i > 31 || j > 31) return false; const o = at(i, j); return px[o + 3] && !isGrass(o) && !isMint(o); };
+        const clear = [];
+        for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) {
+          const o = at(i, j);
+          if (isGrass(o) || (isMint(o) && !rock(i - 1, j) && !rock(i + 1, j) && !rock(i, j - 1) && !rock(i, j + 1))) clear.push(o);
+        }
+        for (const o of clear) px[o + 3] = 0;
+        rx.putImageData(id, 0, 0);
+        let best = null;
+        for (let dy = -40; dy <= 50; dy += 2) for (let dx = -60; dx <= 70; dx += 2) {
+          const cx = P[1].x + dx, cy = P[1].y + dy;
+          if (distTo(road, cx, cy) < 30 || distTo(river, cx, cy) < 36 || Math.abs(dx) < 34 && dy < 6) continue;
+          const sc = Math.hypot(dx - 34, dy - 30);
+          if (!best || sc < best.sc) best = { x: cx, y: cy, sc };
+        }
+        ring = best;
+        if (ring) x.drawImage(rc, Math.round(ring.x - 16), Math.round(ring.y - 16));
+      }
       for (const [dx, dy] of [[-56, 16], [-40, 16], [24, 18], [40, 18], [56, 2], [-24, 34]]) tile([7, [0, 1, 3, 4][Math.floor(rnd() * 4)]], P[2].x + dx, P[2].y + dy);
       const ox = P[4].x + 26, oy = P[4].y - 8;
       const box = { tl: [0, 9], t: [1, 9], tr: [2, 9], l: [0, 10], r: [2, 10], bl: [0, 11], b: [1, 11], br: [2, 11] };
@@ -138,21 +163,18 @@ G.UI = (() => {
         const tx = rnd() * W, ty = 12 + rnd() * (H - 4), big = rnd() < 0.35;
         if (distTo(road, tx, ty) < (big ? 34 : 26) || distTo(river, tx, ty) < (big ? 34 : 26)) continue;
         if (P.some(p => Math.hypot(p.x - tx, p.y - ty) < 58)) continue;
-        if (Math.hypot(P[0].x - 60 - tx, P[0].y - 30 - ty) < 46 || Math.hypot(ox + 32 - tx, oy + 24 - ty) < 46) continue;
+        if (Math.hypot(P[0].x - 60 - tx, P[0].y - 30 - ty) < 46 || Math.hypot(ox + 32 - tx, oy + 24 - ty) < 46 || (ring && Math.hypot(ring.x - tx, ring.y + 8 - ty) < 30)) continue;
         if (trees.some(t => Math.hypot(t.x - tx, t.y - ty) < (big || t.big ? 34 : 20))) continue;
         trees.push({ x: tx, y: ty, big, dead: Math.hypot(P[5].x - tx, P[5].y - ty) < 120 });
       }
       trees.sort((a, b) => a.y - b.y);
+      // Trees, the Shade and everything that moves are drawn live by G.MenuFX (so they can sway in the wind).
       for (const t of trees) {
-        if (t.dead) spr(NAT, t.big ? 0 : 64, t.big ? 80 : 0, t.big ? 64 : 32, t.big ? 48 : 32, t.x, t.y);   // bare trees near the Shade
-        else if (t.big) spr(NAT, 0, 32, 64, 48, t.x, t.y);
-        else spr(NAT, 32, 0, 32, 32, t.x, t.y);
+        t.r = t.dead ? (t.big ? [0, 80, 64, 48] : [64, 0, 32, 32]) : t.big ? [0, 32, 64, 48] : [32, 0, 32, 32];
+        t.ph = rnd() * 6.28;
       }
-      // The Shade over the boss's grove.
-      const g = x.createRadialGradient(P[5].x, P[5].y, 4, P[5].x, P[5].y, 110);
-      g.addColorStop(0, 'rgba(60,20,100,.6)'); g.addColorStop(1, 'rgba(60,20,100,0)');
-      x.fillStyle = g; x.fillRect(0, 0, W, H);
-      mapArt = c.toDataURL();
+      mapArt = { url: c.toDataURL(), trees, river, road, P, NAT, home: { x: P[0].x - 60, y: P[0].y - 9 }, flowers: { x: P[2].x, y: P[2].y + 20 },
+        free: (px, py) => distTo(river, px, py) > 22 };
       for (const f of mapArtWaiting) f(mapArt);
       mapArtWaiting = [];
     });
@@ -179,7 +201,9 @@ G.UI = (() => {
     const region = G.Levels.REGIONS[0];
     // The map keeps its 16:9 shape (so the flags stay on their spots), centred on grass.
     const map = h('div.map-art');
-    drawMapArt(url => { map.style.backgroundImage = `url(${url})`; });
+    const fx = h('canvas.map-fx');
+    map.append(fx);
+    drawMapArt(art => { map.style.backgroundImage = `url(${art.url})`; G.MenuFX.start(fx, art); });
     const holder = grass(h('div.worldmap', map));
     let next = null;
     for (const L of G.Levels.LEVELS) {

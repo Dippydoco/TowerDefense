@@ -5,6 +5,12 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T16:54Z', v: '0.4.3', title: 'A living world map', new: [
+    'The world map comes alive: trees sway in the breeze, gusts of wind sweep across with leaves and wind streaks, the level flags flap, the river sparkles as it flows, cloud shadows drift over and the Shade pulses over its grove.',
+    'Wild Pokémon pass through now and then: one steps out of the house and walks the road, others wander in from the edges, and Pidgey, Butterfree or Hoppip fly over. Butterflies flutter over Pollen Path.'
+  ], fix: [
+    'The rock ring at Mossy Crossing no longer overlaps the road or shows a square of different grass around it.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T16:48Z', v: '0.4.2', title: 'New main menu and item icons', new: [
     'The main menu is redesigned: the world map fills the screen, with round buttons for Trainer, Towers, Research, Shop and Field Guide in the bottom-left and a big Play button in the bottom-right. Counters on each button show your level, towers caught, balls and enemies seen.',
     'Real Pokémon item icons: Poké, Great and Ultra Balls, Oran Berries for berries, and Potion, Repel, X Attack and Lure on your skill buttons in levels and in the Trainer and loadout screens.'
