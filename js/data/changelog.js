@@ -5,6 +5,12 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T16:48Z', v: '0.4.2', title: 'New main menu and item icons', new: [
+    'The main menu is redesigned: the world map fills the screen, with round buttons for Trainer, Towers, Research, Shop and Field Guide in the bottom-left and a big Play button in the bottom-right. Counters on each button show your level, towers caught, balls and enemies seen.',
+    'Real Pokémon item icons: Poké, Great and Ultra Balls, Oran Berries for berries, and Potion, Repel, X Attack and Lure on your skill buttons in levels and in the Trainer and loadout screens.'
+  ], fix: [
+    'Escape (and P) pause the game again. The pause menu was being drawn behind the level, so only the backdrop changed.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T16:28Z', v: '0.4.1', title: 'New world map, full-screen levels', new: [
     'The world map is redrawn in the new art style: a sand road links the levels past the base, a rock ring, flower meadows, a bridge over the river and a fenced berry orchard, ending in the dead trees of the Shaded Grove.'
   ], fix: [

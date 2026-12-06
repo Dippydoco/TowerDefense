@@ -28,7 +28,7 @@ G.UI = (() => {
   const star = (on) => h('span.star' + (on ? '.on' : ''), '★');
   const typeChip = t => h('span.type', { style: `background:${G.Types.COLOUR[t]}` }, G.Types.name(t));
   const roleChip = r => h('span.role', { style: `border-color:${G.Towers.ROLES[r].colour};color:${G.Towers.ROLES[r].colour}` }, G.Towers.ROLES[r].name);
-  const berries = n => h('span.berries', h('i.berry'), String(n));
+  const berries = n => h('span.berries', G.Items.el('oran-berry', 1, 'sm'), String(n));
 
   /** While a level is played the menus hide, and the margins around the game show darkened grass. */
   function setPlaying(on) {
@@ -166,9 +166,10 @@ G.UI = (() => {
         h('span.tb-text', h('span', t.name), h('small', 'Lv ' + t.level), h('span.xp-mini', h('i', { style: `width:${Math.min(100, t.xp / need * 100)}%` })))),
       h('div.wallet',
         h('span.pill', { title: 'Stars to spend / earned' }, h('span.ico-star', '★'), `${G.Save.starsFree()}/${G.Save.starsEarned()}`),
-        h('span.pill', { title: 'Berries' }, berries(d.berries)),
-        h('span.pill', { title: 'Balls in your bag' }, h('i.ball'), String(balls))),
+        h('span.pill', { title: 'Berries' }, G.Items.el('oran-berry'), String(d.berries)),
+        h('span.pill', { title: 'Balls in your bag' }, G.Items.el('poke-ball'), String(balls))),
       h('div.grow'),
+      h('button.round', { onclick: settingsScreen, title: 'Settings' }, h('span.gear', '⚙\uFE0E')),
       h('a.pill', { href: '/' }, '< All games'));
   }
 
@@ -199,20 +200,23 @@ G.UI = (() => {
     const enemiesSeen = Object.keys(G.Enemies).filter(k => d.enemies[k]).length;
     const balls = d.bag.poke + d.bag.great + d.bag.ultra, free = G.Save.starsFree();
     const target = next || G.Levels.LEVELS.filter(L => !L.soon && G.Save.unlocked(L.id)).pop();
-    const ico = (...k) => h('span.ti', ...k);
-    const tile = (cls, onclick, icon, name, sub, subGold) => h('button.tile' + cls, { onclick }, ico(icon), name, h('small' + (subGold ? '.gold' : ''), sub));
-    const coopIcon = h('span.row', { style: 'gap:0' }, G.TrainerArt.preview(d.trainer.look, 1), G.TrainerArt.preview({ ...G.TrainerArt.DEFAULT, g: 'f', hair: 'girl-1', hairC: 'blonde', top: 'hoodie', topC: 'blue', hat: null }, 1));
-    const dock = h('div.dock',
-      h('button.tile.play', { onclick: () => target && preview(target) }, ico(G.Sprites.portrait(4, 2)),
-        h('span.play-text', h('span', next ? 'Play' : 'Play again'), h('small', target ? target.name : ''))),
-      tile('', trainerScreen, G.TrainerArt.preview(d.trainer.look, 1), 'Trainer', 'Lv ' + d.trainer.level),
-      tile('', towersScreen, G.Sprites.portrait(7, 1), 'Towers', `${owned}/${lines.length} caught`),
-      (() => { const t = tile('', researchScreen, h('span.big-ico.ico-star', '★'), 'Research', free ? free + ' ★ to spend' : 'Upgrades', free > 0); if (free > 0) t.append(h('i.dot')); return t; })(),
-      tile('', shopScreen, h('i.ball'), 'Shop', balls + ' balls in bag'),
-      tile('', guideScreen, G.Sprites.portrait(19, 1), 'Field Guide', `${enemiesSeen}/${Object.keys(G.Enemies).length} seen`),
-      tile('.soon', () => modal(h('h2', 'Co-op'), h('p', 'Play the campaign with up to 3 friends: shared lives, your own gold, everyone keeps their rewards and catches.'), h('p.muted', 'Coming soon.'), h('div.actions', h('button.btn.gold', { onclick: closeModals }, 'OK'))), coopIcon, 'Co-op', 'Coming soon'),
-      tile('', settingsScreen, h('span.big-ico', '⚙\uFE0E'), 'Settings', 'Controls, credits'));
-    show(h('div.screen.main', topBar(), h('div.region-banner.box', h('h2', region.name), h('small', region.desc)), holder, dock));
+    // Kingdom Rush / Bloons style: round medallions bottom-left, a big Play button bottom-right, all floating on the map.
+    const medal = (onclick, icon, name, count, opts = {}) => h('button.medal' + (opts.cls || ''), { onclick, title: opts.title || name, style: `--i:${opts.i || 0}` },
+      h('span.disc', icon), h('span.plate', name), count != null ? h('span.count' + (opts.gold ? '.gold' : ''), count) : null);
+    const coopIcon = h('span.duo', G.TrainerArt.preview(d.trainer.look, 1), G.TrainerArt.preview({ ...G.TrainerArt.DEFAULT, g: 'f', hair: 'girl-1', hairC: 'blonde', top: 'hoodie', topC: 'blue', hat: null }, 1));
+    const coop = () => modal(h('h2', 'Co-op'), h('p', 'Play the campaign with up to 3 friends: shared lives, your own gold, everyone keeps their rewards and catches.'), h('p.muted', 'Coming soon.'), h('div.actions', h('button.btn.gold', { onclick: closeModals }, 'OK')));
+    const medals = h('nav.medals',
+      medal(trainerScreen, G.TrainerArt.preview(d.trainer.look, 2), 'Trainer', 'Lv ' + d.trainer.level, { i: 0 }),
+      medal(towersScreen, G.Items.el('poke-ball', 2), 'Towers', `${owned}/${lines.length}`, { i: 1, title: 'Towers: your caught Pokémon' }),
+      medal(researchScreen, G.Items.el('tm-normal', 2), 'Research', free ? free + ' ★' : null, { i: 2, gold: true, cls: free ? '.alert' : '' }),
+      medal(shopScreen, G.Items.el('great-ball', 2), 'Shop', String(balls), { i: 3, title: 'Shop: balls in your bag' }),
+      medal(guideScreen, G.Items.el('town-map', 2), 'Field Guide', `${enemiesSeen}/${Object.keys(G.Enemies).length}`, { i: 4, title: 'Field Guide: enemies seen' }));
+    const play = h('div.play-zone',
+      medal(coop, coopIcon, 'Co-op', 'Soon', { i: 5, cls: '.small.soon' }),
+      h('div.play-wrap', { style: '--i:6' }, h('button.play-btn', { onclick: () => target && preview(target) },
+        h('span.pb-mon', G.Sprites.portrait(4, 2)),
+        h('span.pb-text', h('b', next ? 'PLAY' : 'PLAY AGAIN'), h('small', target ? target.name : '')))));
+    show(h('div.screen.main', holder, topBar(), h('div.region-banner', h('h2', region.name), h('small', region.desc)), h('div.bottom-bar', medals, play)));
   }
 
   function soonModal(L) { modal(h('h2', L.name), h('p', L.boss ? 'The Shade gathers here. This region\'s boss level is coming soon.' : 'This level is coming soon.'), h('div.actions', h('button.btn.gold', { onclick: closeModals }, 'OK'))); }
@@ -283,13 +287,16 @@ G.UI = (() => {
       }));
       bag.replaceChildren(h('b', `Bag ${total()}/${bagSize}`), ...Object.entries(G.TrainerData.BALLS).map(([k, b]) => h('span.ballctl',
         h('button.mini', { onclick: () => { if (carry[k] > 0) carry[k]--; render(); } }, '−'),
-        h('i.ball', { style: `--c:${b.colour}` }), ` ${carry[k]} `, h('small.muted', `(${d.bag[k]})`),
+        G.Items.el(G.Items.BALL[k]), ` ${carry[k]} `, h('small.muted', `(${d.bag[k]})`),
         h('button.mini', { onclick: () => { if (carry[k] < d.bag[k] && total() < bagSize) carry[k]++; render(); } }, '+'))));
     }
     const t = d.trainer;
     const unlockedSkills = Object.entries(G.TrainerData.SKILLS).filter(([, s]) => s.unlock <= t.level).map(([k]) => k);
-    const skillsRow = h('div.form-row', h('b', 'Skills'), ...[0, 1].map(i => h('select', { onchange: e => { t.skills[i] = e.target.value; } },
-      unlockedSkills.map(k => h('option', { value: k, selected: t.skills[i] === k }, G.TrainerData.SKILLS[k].name)))));
+    const skillsRow = h('div.form-row', h('b', 'Skills'), ...[0, 1].map(i => {
+      const ic = h('span.skico', G.Items.el(G.Items.SKILL[t.skills[i]]));
+      return [ic, h('select', { onchange: e => { t.skills[i] = e.target.value; ic.replaceChildren(G.Items.el(G.Items.SKILL[e.target.value])); } },
+        unlockedSkills.map(k => h('option', { value: k, selected: t.skills[i] === k }, G.TrainerData.SKILLS[k].name)))];
+    }));
     const specs = Object.entries(G.TrainerData.SPECIALTIES).filter(([, s]) => s.unlock <= t.level).map(([k]) => k);
     const specRow = h('div.form-row', h('b', 'Specialty'), h('select', { onchange: e => { t.specialty = e.target.value; } },
       specs.map(k => h('option', { value: k, selected: t.specialty === k }, G.Types.name(k)))), h('small.muted', ' +10% damage for towers of this type near you'));
@@ -332,7 +339,7 @@ G.UI = (() => {
     G.Play.setPaused(on);
     if (pauseEl) { pauseEl.remove(); pauseEl = null; }
     if (!on) return;
-    pauseEl = h('div.modal-bg', h('div.modal',
+    pauseEl = h('div.modal-bg', h('div.modal.box',
       h('h2', 'Paused'),
       h('p.muted', 'Move: WASD / arrows or tap · Build: stand on a spot · Skills: 1, 2 · Throw: Space · Next wave: N · Speed: F'),
       h('div.actions.col',
@@ -410,7 +417,7 @@ G.UI = (() => {
     const body = h('div.custom', ...rows());
     redraw();
     const need = G.TrainerData.xpFor(t.level);
-    const skills = Object.entries(G.TrainerData.SKILLS).map(([k, s]) => h('div.line' + (s.unlock <= t.level ? '' : '.locked'), h('b', s.name), ' ', h('small.muted', s.unlock <= t.level ? s.desc : 'Unlocks at level ' + s.unlock)));
+    const skills = Object.entries(G.TrainerData.SKILLS).map(([k, s]) => h('div.line' + (s.unlock <= t.level ? '' : '.locked'), G.Items.el(G.Items.SKILL[k], 1, 'inl'), h('b', s.name), ' ', h('small.muted', s.unlock <= t.level ? s.desc : 'Unlocks at level ' + s.unlock)));
     const specs = Object.entries(G.TrainerData.SPECIALTIES).map(([k, s]) => s.unlock <= t.level ? typeChip(k) : h('span.type.locked', G.Types.name(k) + ' · Lv ' + s.unlock));
     show(h('div.screen.page',
       h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Trainer')),
@@ -474,7 +481,7 @@ G.UI = (() => {
     show(h('div.screen.page', h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Shop'), h('div.grow'), h('span.pill', berries(d.berries))),
       h('div.page-body', h('p.muted', `Balls for catching wild Pokémon. You carry up to ${G.Save.bagSize()} into a level.`),
         h('div.shop', Object.entries(G.TrainerData.BALLS).map(([k, b]) => h('div.shopitem.box',
-          h('i.ball.big', { style: `--c:${b.colour}` }), h('b', b.name), h('small.muted', `${Math.round(b.k * 100)}% catch power · you have ${d.bag[k]}`),
+          G.Items.el(G.Items.BALL[k], 2), h('b', b.name), h('small.muted', `${Math.round(b.k * 100)}% catch power · you have ${d.bag[k]}`),
           h('div.row.center', [1, 5].map(n => h('button.btn' + (d.berries >= b.price * n ? '.gold' : ''), { disabled: d.berries < b.price * n, onclick: () => { d.berries -= b.price * n; d.bag[k] += n; G.Save.save(); shopScreen(); } },
             `Buy ${n} · `, berries(b.price * n))))))))));
   }
@@ -507,7 +514,7 @@ G.UI = (() => {
         h('button.btn.danger', { onclick: () => modal(h('h2', 'Reset progress?'), h('p', 'This deletes your towers, trainer, stars and Berries on this device. It can\'t be undone.'),
           h('div.actions', h('button.btn', { onclick: closeModals }, 'Cancel'), h('button.btn.danger', { onclick: () => { G.Save.reset(); closeModals(); worldMap(); } }, 'Reset'))) }, 'Reset progress'),
         h('h3', 'Credits'),
-        h('p.muted', 'Trainer sprites: Trainer battlers - Character Customization Resources (Gen 4) by Coffee Cup / Poltergeist. Map tiles: Pokémon-inspired 16x16 tiles by RedVoxel (CC BY-SA 3.0); trees and the base\'s house from the Ninja Adventure asset pack by Pixel-boy and AAA (CC0).'),
+        h('p.muted', 'Trainer sprites: Trainer battlers - Character Customization Resources (Gen 4) by Coffee Cup / Poltergeist. Map tiles: Pokémon-inspired 16x16 tiles by RedVoxel (CC BY-SA 3.0); trees and the base\'s house from the Ninja Adventure asset pack by Pixel-boy and AAA (CC0). Item icons: Pokémon item sprites via the PokéAPI sprites repository.'),
         h('p.muted', 'Pokémon sprites: PMD SpriteCollab artists (CC BY-NC 4.0), listed in CREDITS-sprites.md. Fonts: m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet (OFL). Pokémon is © Nintendo, Creatures Inc. and GAME FREAK; this is a free, non-profit fan project.'),
         h('p.muted', 'Version: ' + (G.CHANGELOG[0] ? 'v' + G.CHANGELOG[0].v + ' (' + G.CHANGELOG[0].at + ')' : ''))))));
   }

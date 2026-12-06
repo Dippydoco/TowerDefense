@@ -237,7 +237,7 @@ G.Play = (() => {
     me.skills.forEach((id, i) => {
       const b = BTN['sk' + i], sk = G.TrainerData.SKILLS[id], cd = me.cds[i];
       panel(ctx, b.x, b.y, b.w, b.h, inside(b, mouse) && !cd);
-      text(ctx, sk.name.split(' ').map(w => w[0]).join(''), b.x + 15, b.y + 13, cd ? '#7a7f90' : '#ffffff', 12, 'center');
+      G.Items.draw(ctx, G.Items.SKILL[id], b.x + 15, b.y + 14, cd ? 0.45 : 1);
       text(ctx, String(i + 1), b.x + 4, b.y + 25, '#9fb4e0', 7);
       if (cd > 0) {
         const k = cd / (sk.cd * me.mods.skillCd);
@@ -248,9 +248,7 @@ G.Play = (() => {
     });
     const bb = BTN.ball, bk = G.TrainerData.BALLS[me.ball];
     panel(ctx, bb.x, bb.y, bb.w, bb.h, inside(bb, mouse));
-    ctx.fillStyle = bk.colour; ctx.beginPath(); ctx.arc(bb.x + 15, bb.y + 13, 6, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(bb.x + 15, bb.y + 13, 6, 0, Math.PI); ctx.fill();
-    ctx.fillStyle = '#222'; ctx.fillRect(bb.x + 9, bb.y + 12, 12, 1);
+    G.Items.draw(ctx, G.Items.BALL[me.ball], bb.x + 15, bb.y + 12);
     text(ctx, '×' + (me.bag[me.ball] || 0), bb.x + 15, bb.y + 25, '#fff', 8, 'center');
     if (inside(bb, mouse)) drawTip(ctx, bk.name, 'Tab or click to switch ball. ' + Math.round(bk.k * 100) + '% catch power.', bb.x, bb.y - 4);
     const target = S.enemies.find(e => e.wild && e.weak && !e.inBall && Math.hypot(e.x - me.x, e.y - me.y) <= G.Sim.THROW_R);
