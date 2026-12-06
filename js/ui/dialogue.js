@@ -121,6 +121,7 @@ G.Dialogue = (() => {
             ok.onclick = e => { e.stopPropagation(); submit(); };
             inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') submit(); };
             inp.onpointerdown = e => e.stopPropagation();
+            ok.onpointerdown = e => e.stopPropagation();
             extra.append(inp, ok); setTimeout(() => inp.focus(), 30);
           } else next.hidden = false;
         });

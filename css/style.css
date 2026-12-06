@@ -504,3 +504,5 @@ kbd { justify-self: start; padding: 1px 8px 2px; border-radius: 6px; background:
 @keyframes ballspin { 0% { transform: rotate(0); } 60% { transform: rotate(380deg); } 80% { transform: rotate(350deg); } 100% { transform: rotate(360deg); } }
 .update-toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; padding: 8px 18px; border-radius: 20px; font-size: 16px; font-weight: 700; color: #3a2300;
   background: linear-gradient(180deg, #ffe680, #f0a31e); border: 3px solid #fff3c4; box-shadow: 0 0 0 2px #5a2e00, 0 4px 0 rgba(0,0,0,.35); animation: hintin .35s ease-out; }
+/* The bubble (and the name box inside it) must take clicks: the stage around it lets them through. */
+.vn-bubble { pointer-events: auto; }

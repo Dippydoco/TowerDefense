@@ -5,6 +5,9 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T18:00Z', v: '0.6.2', title: 'Name box fix', fix: [
+    'When Professor Ryan asked for your name, the box and the OK button ignored clicks, so the intro got stuck. You can now click the box, type your name and press OK (or Enter).'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T17:53Z', v: '0.6.1', title: 'Faster, more reliable loading', fix: [
     'Refreshing after an update could load a mix of old and new files and break the game. Every file now carries the version number, and the game checks for a newer version when it starts (and tells you if one arrives while you play).',
     'Sprites that failed to download (on a slow or patchy connection) stayed missing until you refreshed. They are now retried automatically.',
