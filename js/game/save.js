@@ -13,7 +13,7 @@ G.Save = (() => {
     for (const id of Object.keys(G.TrainerData.RESEARCH)) research[id] = 0;
     return {
       v: VERSION, berries: 150, collection, seen: {}, enemies: {},
-      trainer: { name: 'Trainer', level: 1, xp: 0, look: { ...G.TrainerData.DEFAULT_LOOK }, skills: ['potion', 'repel'], specialty: 'fire' },
+      trainer: { name: 'Trainer', level: 1, xp: 0, look: { ...G.TrainerArt.DEFAULT }, skills: ['potion', 'repel'], specialty: 'fire' },
       bag: { poke: 5, great: 0, ultra: 0 },
       loadout: G.Towers.STARTERS.slice(0, 5),
       research, levels: {}, settings: { speed2: false, motion: true }
@@ -23,6 +23,7 @@ G.Save = (() => {
   function load() {
     const d = G.Store.get(KEY);
     data = d && d.v === VERSION ? Object.assign(fresh(), d) : fresh();
+    data.trainer.look = G.TrainerArt.valid(data.trainer.look);       // (looks from before the trainer kit become the default)
     return data;
   }
   function save() { G.Store.set(KEY, data); }

@@ -38,7 +38,8 @@ G.TrainerData = (() => {
   };
   const RESEARCH_COST = [1, 1, 2, 2, 3];
 
-  /** Looks: each part has styles; colours come from palettes. */
+  /** Looks: the trainer's parts come from the trainer kit (js/data/trainer-kit.js, js/game/trainer-art.js).
+   *  These were the drawn stand-in's options, kept only so old code referring to them doesn't break. */
   const LOOKS = {
     skin:   ['#f7d7b5', '#e8b98c', '#c68a5c', '#8d5a3b'],
     hair:   { styles: ['Short', 'Spiky', 'Long', 'Bob'], colours: ['#3a2a1f', '#6b4423', '#e0b050', '#c0392b', '#2c3e8f', '#e8e8f0', '#7a3fa0', '#3aa06b'] },

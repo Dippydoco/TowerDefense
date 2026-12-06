@@ -5,6 +5,11 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T15:46Z', v: '0.3.0', title: 'New trainer and map art', new: [
+    'Your trainer now uses proper Pokémon-style sprites, with walking and running animations in all four directions.',
+    'Many more ways to customise your trainer: boy or girl, 4 skin tones, 8 hairstyles in up to 11 colours, 21 tops, 17 bottoms, 18 hats and 3 bags, most in several colours. Your old look was replaced with a default one, so pick a new look in the Trainer screen.',
+    'The map has new Pokémon-style grass, a sand path, flowers, bushes and a fence by the base.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T15:03Z', v: '0.2.1', title: 'Version number', new: [
     'The bottom-right corner shows the game\'s version and when it was last updated.'
   ] },

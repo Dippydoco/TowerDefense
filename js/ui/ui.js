@@ -80,7 +80,7 @@ G.UI = (() => {
 
   function topBar() {
     const t = D().trainer;
-    const prev = G.TrainerArt.preview(t.look, 2);
+    const prev = G.TrainerArt.preview(t.look, 1.5);
     return h('div.topbar',
       h('button.chip.trainer-chip', { onclick: trainerScreen }, prev, h('span', t.name), h('span.lv', 'Lv ' + t.level)),
       h('div.chip', star(true), ` ${G.Save.starsFree()} / ${G.Save.starsEarned()}`),
@@ -211,8 +211,9 @@ G.UI = (() => {
       } }, 'Start!'))));
   }
 
-  function startLevel(L, diff, carry) {
+  async function startLevel(L, diff, carry) {
     const d = D();
+    await Promise.all([G.TrainerArt.ready(d.trainer.look), G.Render.ready()]);
     // Balls you carry come out of your stock; what's left comes back at the end (G.Play.finish writes the bag).
     const stock = { ...d.bag };
     for (const k of Object.keys(carry)) d.bag[k] -= carry[k];
@@ -277,22 +278,38 @@ G.UI = (() => {
 
   // ---------------- trainer ----------------
   function trainerScreen() {
-    const t = D().trainer, LOOKS = G.TrainerData.LOOKS;
+    const t = D().trainer, KIT = G.TRAINER_KIT, CSS = G.TrainerArt.CSS;
     let face = 0;
+    t.look = G.TrainerArt.valid(t.look);
     const prevBox = h('div.preview-box');
-    const redraw = () => prevBox.replaceChildren(G.TrainerArt.preview(t.look, 7, face),
+    const redraw = () => prevBox.replaceChildren(G.TrainerArt.preview(t.look, 6, face),
       h('div.row.center', ...['Front', 'Back', 'Left', 'Right'].map((n, i) => h('button.mini' + (face === i ? '.on' : ''), { onclick: () => { face = i; redraw(); } }, n))));
-    const setL = (k, v) => { t.look[k] = v; G.Save.save(); redraw(); body.replaceChildren(...rows()); };
-    const styles = (label, key, list) => h('div.opt', h('b', label), h('div.choices', list.map((n, i) => h('button.mini' + (t.look[key] === i ? '.on' : ''), { onclick: () => setL(key, i) }, n))));
-    const colours = (key, list) => h('div.choices', list.map((c, i) => h('button.swatch' + (t.look[key] === i ? '.on' : ''), { style: `background:${c}`, onclick: () => setL(key, i) })));
+    const set = (changes) => { Object.assign(t.look, changes); t.look = G.TrainerArt.valid(t.look); G.Save.save(); redraw(); body.replaceChildren(...rows()); };
+    const label = id => id.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+    /** Colour buttons: a swatch when the name is a colour, words otherwise ("Schoolgirl skirt dark"). */
+    const colours = (part, key) => {
+      const style = t.look[part] && KIT.parts[part][t.look[part]];
+      if (!style) return null;
+      const ids = Object.keys(style.colours);
+      if (ids.length < 2) return null;
+      return h('div.choices', ids.map(id => CSS[id]
+        ? h('button.swatch' + (t.look[key] === id ? '.on' : ''), { title: label(id), style: `background:${CSS[id]}`, onclick: () => set({ [key]: id }) })
+        : h('button.mini' + (t.look[key] === id ? '.on' : ''), { onclick: () => set({ [key]: id }) }, label(id))));
+    };
+    /** Style buttons for a part: only the styles for this gender (and None for hats and bags). */
+    const styles = (title, part, canNone) => {
+      const list = Object.entries(KIT.parts[part]).filter(([, s]) => !s.g || s.g === t.look.g);
+      return h('div.opt', h('b', title), h('div.choices',
+        canNone ? h('button.mini' + (!t.look[part] ? '.on' : ''), { onclick: () => set({ [part]: null }) }, 'None') : null,
+        list.map(([id, s]) => h('button.mini' + (t.look[part] === id ? '.on' : ''), { onclick: () => set({ [part]: id }) }, s.name))),
+        colours(part, part + 'C'));
+    };
     const rows = () => [
       h('div.opt', h('b', 'Name'), h('input', { value: t.name, maxlength: 12, oninput: e => { t.name = e.target.value.trim() || 'Trainer'; G.Save.save(); } })),
-      h('div.opt', h('b', 'Skin'), colours('skin', LOOKS.skin)),
-      styles('Hair', 'hair', LOOKS.hair.styles), colours('hairC', LOOKS.hair.colours),
-      styles('Top', 'top', LOOKS.top.styles), colours('topC', LOOKS.top.colours),
-      styles('Bottom', 'bottom', LOOKS.bottom.styles), colours('bottomC', LOOKS.bottom.colours),
-      styles('Hat', 'hat', LOOKS.hat.styles), colours('hatC', LOOKS.hat.colours),
-      h('div.opt', h('b', 'Bag'), colours('bagC', LOOKS.bag.colours))];
+      h('div.opt', h('b', 'Body'), h('div.choices', [['m', 'Boy'], ['f', 'Girl']].map(([g, n]) => h('button.mini' + (t.look.g === g ? '.on' : ''), { onclick: () => set({ g }) }, n)))),
+      h('div.opt', h('b', 'Skin'), h('div.choices', ['pale', 'light', 'medium', 'dark'].filter(id => KIT.bases[t.look.g][id]).map(id =>
+        h('button.swatch' + (t.look.skin === id ? '.on' : ''), { title: label(id), style: `background:${CSS[id] || '#ccc'}`, onclick: () => set({ skin: id }) })))),
+      styles('Hair', 'hair'), styles('Top', 'top'), styles('Bottom', 'bottom'), styles('Hat', 'hat', true), styles('Bag', 'bag', true)];
     const body = h('div.custom', ...rows());
     redraw();
     const need = G.TrainerData.xpFor(t.level);
@@ -393,6 +410,7 @@ G.UI = (() => {
         h('button.btn.danger', { onclick: () => modal(h('h2', 'Reset progress?'), h('p', 'This deletes your towers, trainer, stars and Berries on this device. It can\'t be undone.'),
           h('div.actions', h('button.btn', { onclick: closeModals }, 'Cancel'), h('button.btn.danger', { onclick: () => { G.Save.reset(); closeModals(); worldMap(); } }, 'Reset'))) }, 'Reset progress'),
         h('h3', 'Credits'),
+        h('p.muted', 'Trainer sprites: Trainer battlers - Character Customization Resources (Gen 4) by Coffee Cup / Poltergeist. Map tiles: Pokémon-inspired 16x16 tiles by RedVoxel (CC BY-SA 3.0).'),
         h('p.muted', 'Pokémon sprites: PMD SpriteCollab artists (CC BY-NC 4.0), listed in CREDITS-sprites.md. Fonts: m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet (OFL). Pokémon is © Nintendo, Creatures Inc. and GAME FREAK; this is a free, non-profit fan project.'),
         h('p.muted', 'Version: ' + (G.CHANGELOG[0] ? 'v' + G.CHANGELOG[0].v + ' (' + G.CHANGELOG[0].at + ')' : '')))));
   }

@@ -53,4 +53,16 @@ are copied: after adding a Pokémon to `towers.js` or `enemies.js`, run `node to
 (path to a Megamon checkout). It copies the sheets, writes `js/data/sprites-meta.js` and the credits. Then
 regenerate `js/data/species.js` names if needed.
 
+## Trainer and map art
+
+- **Trainer:** the Gen 4 customisation kit (Coffee Cup / Poltergeist). `python3 tools/import_trainer_kit.py "<kit's
+  'pokemon png' folder>"` copies the overworld walk and run sheets at half size (the kit draws every pixel as 2x2)
+  into `assets/trainer/` and writes `js/data/trainer-kit.js`. `js/game/trainer-art.js` stacks a look's layers
+  (body, bottom, top, bag, hair, hat) into one cached sheet; the save's look holds style and colour ids from the kit.
+  Bike and battle (front/back) sprites aren't imported yet.
+- **Map tiles:** `assets/tiles/redvoxel.png`, RedVoxel's Pokémon-inspired 16x16 tiles (CC BY-SA 3.0). Which tiles
+  are used is listed at the top of the map section of `js/game/render.js`. Trees and build spots are still drawn
+  in code (the tileset has none).
+- Credits for all of it: `CREDITS-sprites.md` and the Settings screen.
+
 Fonts in `assets/fonts` are copies of Megamon's (m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet, OFL).

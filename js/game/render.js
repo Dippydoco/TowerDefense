@@ -12,46 +12,48 @@ G.Render = (() => {
   const typeCol = t => G.Types.COLOUR[t] || '#ffffff';
 
   // ---------------- the map ----------------
+  // Tiles: "Pokémon-inspired 16x16 tiles" by RedVoxel (CC BY-SA 3.0), assets/tiles/redvoxel.png. [col, row] of 16 px.
+  const TILES = new Image();
+  let tilesReady = false;
+  TILES.onload = () => { tilesReady = true; };
+  TILES.src = 'assets/tiles/redvoxel.png';
+  const T = { grass: [[5, 5], [6, 5], [4, 8], [6, 8]], sand: [4, 5],
+              flowers: [[7, 0], [7, 1], [7, 3], [7, 4], [7, 6], [7, 7]], bushes: [[0, 5], [1, 5]], hedge: [1, 6],
+              fence: [1, 9], post: [0, 9] };
+  const tile = (x, t, dx, dy) => x.drawImage(TILES, t[0] * 16, t[1] * 16, 16, 16, Math.round(dx), Math.round(dy), 16, 16);
+  /** Resolves once the tiles have loaded (a level waits for it before starting). */
+  const ready = () => new Promise(res => { (function c() { tilesReady || TILES.complete && TILES.naturalWidth ? res() : setTimeout(c, 30); })(); });
+
   function buildGround(S) {
     const L = S.level, c = document.createElement('canvas');
     c.width = G.W; c.height = G.H;
     const x = c.getContext('2d');
     let seed = L.decor || 1;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    // Grass: two greens in a soft checker, with speckles and tufts.
-    x.fillStyle = '#5a9a3c'; x.fillRect(0, 0, G.W, G.H);
-    for (let ty = 0; ty < G.H; ty += 16) for (let tx = 0; tx < G.W; tx += 16) {
-      x.fillStyle = ((tx + ty) / 16) % 2 ? '#5f9f40' : '#5a9a3c';
-      x.fillRect(tx, ty, 16, 16);
-    }
-    for (let i = 0; i < 1400; i++) { x.fillStyle = rnd() < 0.5 ? '#6db24a' : '#4c8a33'; x.fillRect(Math.floor(rnd() * G.W), Math.floor(rnd() * G.H), 1, 1); }
+    // Grass: the tileset's grass tiles, mixed at random.
+    for (let ty = 0; ty < G.H; ty += 16) for (let tx = 0; tx < G.W; tx += 16) tile(x, T.grass[Math.floor(rnd() * T.grass.length)], tx, ty);
     const nearPath = (px, py, r) => S.nearestD && Math.hypot(...(p => [p.x - px, p.y - py])(S.posAt(S.nearestD(px, py)))) < r;
     const nearSpot = (px, py, r) => S.spots.some(s => Math.hypot(s.x - px, s.y - py) < r);
-    for (let i = 0; i < 260; i++) {
-      const px = Math.floor(rnd() * G.W), py = Math.floor(rnd() * G.H);
-      if (nearPath(px, py, 20)) continue;
-      x.fillStyle = '#3f7a2b'; x.fillRect(px, py, 1, 3); x.fillRect(px + 2, py + 1, 1, 2); x.fillRect(px - 2, py + 1, 1, 2);
-      x.fillStyle = '#7cc456'; x.fillRect(px, py, 1, 1);
-    }
-    // Path: a dark edge, dirt, then lighter ruts and pebbles.
+    // Path: the tileset's soft light-green edge, then sand (its sand tile as a texture), then pebbles.
     const stroke = (w, col) => {
       x.strokeStyle = col; x.lineWidth = w; x.lineJoin = 'round'; x.lineCap = 'round';
       x.beginPath(); L.path.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke();
     };
-    stroke(36, '#3f6b2a'); stroke(32, '#8b6a3e'); stroke(27, '#c8a468'); stroke(10, '#d4b47c');
+    const sandC = document.createElement('canvas'); sandC.width = sandC.height = 16; tile(sandC.getContext('2d'), T.sand, 0, 0);
+    stroke(38, '#70c0a0'); stroke(32, '#a0d0c0'); stroke(29, '#c4a078'); stroke(27, x.createPattern(sandC, 'repeat'));
     for (let d = 0; d < S.pathLen; d += 3) {
       if (rnd() < 0.55) continue;
       const p = S.posAt(d), n = Math.hypot(p.dx, p.dy) || 1, off = (rnd() - 0.5) * 24;
-      x.fillStyle = rnd() < 0.5 ? '#a98852' : '#e0c48e';
+      x.fillStyle = rnd() < 0.5 ? '#b08460' : '#e8dca0';
       x.fillRect(Math.round(p.x - p.dy / n * off), Math.round(p.y + p.dx / n * off), rnd() < 0.2 ? 2 : 1, 1);
     }
-    // Flowers.
-    for (let i = 0; i < 90; i++) {
-      const px = Math.floor(rnd() * G.W), py = Math.floor(rnd() * G.H);
-      if (nearPath(px, py, 22) || nearSpot(px, py, 16)) continue;
-      x.fillStyle = ['#ffd23f', '#ff8fb0', '#ffffff', '#9fc4ff'][Math.floor(rnd() * 4)];
-      x.fillRect(px, py, 1, 1); x.fillRect(px - 1, py + 1, 1, 1); x.fillRect(px + 1, py + 1, 1, 1); x.fillRect(px, py + 2, 1, 1);
-      x.fillStyle = '#fff6a0'; x.fillRect(px, py + 1, 1, 1);
+    // Flowers: the tileset's flower tiles, in small patches.
+    for (let i = 0; i < 26; i++) {
+      const px = Math.floor(rnd() * (G.W - 16)), py = Math.floor(rnd() * (G.H - 16));
+      if (nearPath(px + 8, py + 8, 30) || nearSpot(px + 8, py + 8, 24)) continue;
+      const f = T.flowers[Math.floor(rnd() * T.flowers.length)];
+      tile(x, f, px, py);
+      if (rnd() < 0.5 && !nearPath(px + 24, py + 8, 30)) tile(x, f, px + 16, py);
     }
     // Rocks and bushes, then trees (sorted by y).
     const things = [];
@@ -71,17 +73,14 @@ G.Render = (() => {
         x.fillStyle = '#8c8c9a'; x.beginPath(); x.ellipse(t.x, t.y, 5, 3.5, 0, 0, 6.2832); x.fill();
         x.fillStyle = '#b0b0be'; x.fillRect(Math.round(t.x - 2), Math.round(t.y - 2), 2, 1);
       } else if (t.kind === 'bush') {
-        x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(t.x, t.y + 3, 7, 2.5, 0, 0, 6.2832); x.fill();
-        x.fillStyle = '#2f6e2a'; x.beginPath(); x.arc(t.x - 3, t.y, 4, 0, 6.2832); x.arc(t.x + 3, t.y, 4, 0, 6.2832); x.arc(t.x, t.y - 3, 4, 0, 6.2832); x.fill();
-        x.fillStyle = '#4a9440'; x.fillRect(Math.round(t.x - 2), Math.round(t.y - 4), 2, 1);
-        if (t.v < 0.3) { x.fillStyle = '#e8463a'; x.fillRect(Math.round(t.x + 1), Math.round(t.y - 1), 1, 1); x.fillRect(Math.round(t.x - 3), Math.round(t.y + 1), 1, 1); }
+        tile(x, t.v < 0.35 ? T.bushes[0] : T.bushes[1], t.x - 8, t.y - 10);
       } else {
         const r = t.r;
         x.fillStyle = 'rgba(0,0,0,.25)'; x.beginPath(); x.ellipse(t.x + 2, t.y + 3, r, r * 0.4, 0, 0, 6.2832); x.fill();
-        x.fillStyle = '#6b4a2b'; x.fillRect(Math.round(t.x - 2), Math.round(t.y - 4), 4, 7);
-        x.fillStyle = t.v < 0.5 ? '#245f2b' : '#2a6a30';
+        x.fillStyle = '#7a4e38'; x.fillRect(Math.round(t.x - 2), Math.round(t.y - 4), 4, 7);
+        x.fillStyle = t.v < 0.5 ? '#14704a' : '#187a50';
         x.beginPath(); x.arc(t.x, t.y - r * 0.7, r, 0, 6.2832); x.fill();
-        x.fillStyle = t.v < 0.5 ? '#2f7a35' : '#358238';
+        x.fillStyle = t.v < 0.5 ? '#1f9060' : '#24986a';
         x.beginPath(); x.arc(t.x - r * 0.25, t.y - r * 0.95, r * 0.65, 0, 6.2832); x.fill();
         x.fillStyle = 'rgba(255,255,255,.1)';
         x.beginPath(); x.arc(t.x - r * 0.4, t.y - r * 1.2, r * 0.3, 0, 6.2832); x.fill();
@@ -105,6 +104,8 @@ G.Render = (() => {
     x.fillStyle = '#d8463a'; x.beginPath(); x.moveTo(bx - 15, by + 1); x.lineTo(bx, by - 10); x.lineTo(bx + 15, by + 1); x.fill();
     x.fillStyle = '#5a7fd0'; x.fillRect(bx - 4, by + 6, 8, 10);
     x.fillStyle = '#ffffff'; x.fillRect(bx - 9, by + 4, 3, 3); x.fillRect(bx + 6, by + 4, 3, 3);
+    // A wooden fence beside it (tiles).
+    for (let i = 0; i < 3; i++) tile(x, T.fence, bx - 64 + i * 16, by + 2);
     return c;
   }
 
@@ -161,6 +162,7 @@ G.Render = (() => {
   }
 
   function draw(ctx, S, dt, local) {
+    if (!tilesReady) return;
     if (groundFor !== S) { ground = buildGround(S); groundFor = S; parts = []; rings = []; texts = []; lines = []; ghosts = []; toast = null; banner = null; }
     ctx.drawImage(ground, 0, 0);
     const now = performance.now() / 1000;
@@ -318,14 +320,14 @@ G.Render = (() => {
 
   function drawTrainer(ctx, p, now, mine) {
     const frame = p.moving ? Math.floor(now * 8) % 4 : 0;
-    G.TrainerArt.draw(ctx, p.x, p.y, p.look, { face: p.face, frame, down: p.downT > 0, throwing: p.throwT > 0.3 });
+    G.TrainerArt.draw(ctx, p.x, p.y, p.look, { face: p.face, frame, moving: p.moving, down: p.downT > 0 });
     ctx.font = '700 8px m6x11, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const label = p.downT > 0 ? 'Knocked down ' + Math.ceil(p.downT) : p.name;
-    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(label, Math.round(p.x), Math.round(p.y - 31));
-    ctx.fillStyle = mine ? '#ffffff' : '#bfe0ff'; ctx.fillText(label, Math.round(p.x), Math.round(p.y - 32));
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(label, Math.round(p.x), Math.round(p.y - 27));
+    ctx.fillStyle = mine ? '#ffffff' : '#bfe0ff'; ctx.fillText(label, Math.round(p.x), Math.round(p.y - 28));
     if (p.downT > 0) for (let i = 0; i < 3; i++) { const a = now * 4 + i * 2.1; ctx.fillStyle = '#ffd23f'; ctx.fillRect(Math.round(p.x + Math.cos(a) * 7), Math.round(p.y - 12 + Math.sin(a) * 2), 2, 2); }
     if (p.tx != null && mine) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(p.tx, p.ty, 4, 2, 0, 0, 6.2832); ctx.stroke(); }
   }
 
-  return { draw, onEvents, hpBar, get toast() { return toast; }, set toast(v) { toast = v; }, get banner() { return banner; }, set banner(v) { banner = v; } };
+  return { draw, onEvents, ready, hpBar, get toast() { return toast; }, set toast(v) { toast = v; }, get banner() { return banner; }, set banner(v) { banner = v; } };
 })();
