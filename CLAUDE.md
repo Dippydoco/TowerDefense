@@ -8,6 +8,9 @@ separate from Megamon in code, mechanics and progression. It shares only the sig
 
 - Commit with NO "Co-Authored-By" line or any AI signature.
 - Only push when asked.
+- After adding the changelog entry, run `python3 tools/stamp.py` before committing: it puts the version on every
+  script and stylesheet URL in `index.html` and writes `version.json` (so browsers never mix old and new files).
+  Load images only through `G.Assets` (`js/core/assets.js`), which versions their URLs and retries failures.
 - Every game change or fix gets a `js/data/changelog.js` entry, in English only, with an `at` UTC time from
   `date -u +%Y-%m-%dT%H:%MZ` and a `v` version number (raise the last number for fixes and small changes, the
   middle one for big updates). The newest entry is the version shown in the corner and on the hub.

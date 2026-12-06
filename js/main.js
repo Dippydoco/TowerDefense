@@ -32,6 +32,32 @@
     document.body.append(el);
   }
   crisp();
+
+  // A newer version on the server? GitHub Pages lets browsers keep files for 10 minutes, so after an update a
+  // refresh can still get old files. version.json is always fetched fresh: if it names a newer version, reload
+  // once with the version in the address (a new address, so the browser can't reuse the old page).
+  function checkVersion(onNew) {
+    return fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+      if (j && j.v && G.VER && j.v !== G.VER) onNew(j.v);
+    }).catch(() => {});
+  }
+  const KEY = 'td_reloadedFor';
+  checkVersion(v => {
+    if (sessionStorage.getItem(KEY) === v) return;            // already tried: don't loop
+    sessionStorage.setItem(KEY, v);
+    location.replace(location.pathname + '?v=' + v);
+  });
+  // While the game is open: tell the player when an update arrives (never in the middle of a level).
+  setInterval(() => {
+    if (G.Play.active() || document.getElementById('update-toast')) return;
+    checkVersion(v => {
+      const t = document.createElement('button');
+      t.id = 'update-toast'; t.className = 'update-toast';
+      t.textContent = 'A new version is ready · click to update';
+      t.onclick = () => location.replace(location.pathname + '?v=' + v);
+      document.body.append(t);
+    });
+  }, 3 * 60 * 1000);
   // Don't let the page scroll or the browser's menu appear while playing.
   addEventListener('keydown', e => { if (G.Play.active() && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); });
   document.getElementById('game').addEventListener('contextmenu', e => e.preventDefault());

@@ -81,8 +81,8 @@ G.UI = (() => {
   function grass(el) {
     const apply = () => { el.style.backgroundImage = `url(${grassURL})`; el.style.backgroundSize = '256px 256px'; };
     if (grassURL) { apply(); return el; }
-    const img = new Image();
-    img.onload = () => {
+    G.Assets.load('assets/tiles/redvoxel.png').then(img => {
+      if (!img || grassURL) { if (grassURL) apply(); return; }
       // 8x8 tiles of mixed grass with a few scattered flowers, so the repeat isn't obvious.
       const c = document.createElement('canvas'); c.width = c.height = 128;
       const x = c.getContext('2d');
@@ -92,8 +92,7 @@ G.UI = (() => {
       for (const [fx, fy] of [[1, 1], [5, 2], [2, 5], [6, 6]]) { const f = flowers[Math.floor(r() * 4)]; x.drawImage(img, f[0] * 16, f[1] * 16, 16, 16, fx * 16, fy * 16, 16, 16); }
       grassURL = c.toDataURL();
       apply();
-    };
-    img.src = 'assets/tiles/redvoxel.png';
+    });
     return el;
   }
 
@@ -115,7 +114,7 @@ G.UI = (() => {
   // ---------------- world map (main menu) ----------------
   // ---------------- the world map's art (same tiles and style as the levels) ----------------
   let mapArt = null, mapArtWaiting = [];
-  const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+  const loadImg = src => G.Assets.load(src);
   /** Calls done(url) with the world map picture (640 x 360, drawn once). */
   function drawMapArt(done) {
     if (mapArt) return done(mapArt);
@@ -322,6 +321,7 @@ G.UI = (() => {
 
   function preview(L, diffSel) {
     closeModals();
+    G.Sprites.preload(G.Play.dexesFor(L, D().loadout));
     const rec = D().levels[L.id];
     let diff = diffSel || (rec && rec.best) || 'normal';
     const { es } = threats(L);
@@ -406,7 +406,12 @@ G.UI = (() => {
 
   async function startLevel(L, diff, carry) {
     const d = D();
-    await Promise.all([G.TrainerArt.ready(d.trainer.look), G.Render.ready()]);
+    // Wait for everything the level draws (your trainer, the map, every Pokémon in it) behind a loading screen,
+    // so nothing pops in as a grey blob. Gives up waiting after a few seconds on a very slow connection.
+    const loading = h('div.loading', G.Items.el('poke-ball', 2, 'spin'), h('b', 'Loading ' + L.name + '…'));
+    root().append(loading);
+    await Promise.all([G.TrainerArt.ready(d.trainer.look), G.Render.ready(), G.Sprites.preload(G.Play.dexesFor(L, d.loadout))]);
+    loading.remove();
     // Balls you carry come out of your stock; what's left comes back at the end (G.Play.finish writes the bag).
     const stock = { ...d.bag };
     for (const k of Object.keys(carry)) d.bag[k] -= carry[k];

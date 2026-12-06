@@ -26,10 +26,7 @@ G.Sprites = (() => {
     const k = dex + '/' + name;
     let s = sheets.get(k);
     if (s) return s;
-    s = { ready: false, failed: false, img: new Image() };
-    s.img.onload = () => { s.ready = true; };
-    s.img.onerror = () => { s.failed = true; };
-    s.img.src = `assets/pokemon/${dex}/${name}.png`;
+    s = G.Assets.image(`assets/pokemon/${dex}/${name}.png`);
     sheets.set(k, s);
     return s;
   }
@@ -56,11 +53,11 @@ G.Sprites = (() => {
 
   function preload(dexes) {
     const hs = [];
-    for (const d of dexes) for (const a of ['Idle', 'Walk', 'Attack', 'Shoot', 'Hurt']) { const s = sheet(d, a); if (s) hs.push(s); }
+    for (const d of dexes) for (const a of ['Idle', 'Walk', 'Attack', 'Shoot', 'Hurt', 'Faint', 'Sleep']) { const s = sheet(d, a); if (s) hs.push(s); }
     return new Promise(res => {
       const t0 = performance.now();
       (function check() {
-        if (hs.every(h => h.ready || h.failed) || performance.now() - t0 > 6000) return res();
+        if (hs.every(h => h.ready || h.failed) || performance.now() - t0 > 9000) return res();
         setTimeout(check, 50);
       })();
     });

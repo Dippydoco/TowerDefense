@@ -20,8 +20,14 @@ G.Play = (() => {
     S = G.Sim.create(level, { diff: o.diff, seed: (Date.now() & 0xffff) + 1, players: [o.player] });
     local = 0; speed = G.Save.data.settings.speed2 ? 2 : 1; paused = false; endT = 0; info = null; lastAxis = [0, 0];
     G.Tutorial.levelStart(S);
-    G.Sprites.preload([...new Set([...o.player.loadout.flatMap(l => G.Towers.LINES[l].dex),
-      ...level.waves.flat().filter(g => g.e).map(g => G.Enemies[g.e].dex), ...level.wild.map(l => G.Towers.LINES[l].dex[0]), ...((level.scene && level.scene.mons) || []).map(m => m.dex)])]);
+    G.Sprites.preload(dexesFor(level, o.player.loadout));
+  }
+  /** Every Pokémon a level can show: your towers (all evolutions), its enemies (and what they evolve or split into), wild ones, scenery. */
+  function dexesFor(level, loadout) {
+    const es = level.waves.flat().filter(g => g.e).map(g => G.Enemies[g.e]);
+    for (const e of es.slice()) { if (e.evolve) es.push(G.Enemies[e.evolve.into]); if (e.split) es.push(G.Enemies[e.split.into]); }
+    return [...new Set([...loadout.flatMap(l => G.Towers.LINES[l].dex), ...es.map(e => e.dex),
+      ...level.wild.map(l => G.Towers.LINES[l].dex[0]), ...((level.scene && level.scene.mons) || []).map(m => m.dex)])];
   }
   const active = () => !!S;
   function stop() { if (S) G.Tutorial.levelEnd(false); S = null; }
@@ -369,5 +375,5 @@ G.Play = (() => {
     });
   }
 
-  return { start, stop, active, update, draw, setPaused, get sim() { return S; } };
+  return { dexesFor, start, stop, active, update, draw, setPaused, get sim() { return S; } };
 })();

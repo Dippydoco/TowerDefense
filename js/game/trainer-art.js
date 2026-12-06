@@ -48,7 +48,7 @@ G.TrainerArt = (() => {
   }
   function img(url) {
     let i = imgs.get(url);
-    if (!i) { i = { img: new Image(), ready: false, failed: false }; i.img.onload = () => { i.ready = true; }; i.img.onerror = () => { i.failed = true; }; i.img.src = url; imgs.set(url, i); }
+    if (!i) { i = G.Assets.image(url); imgs.set(url, i); }
     return i;
   }
   /** The stacked sheet for a look and mode, or null while its layers load. */

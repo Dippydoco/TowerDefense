@@ -13,17 +13,15 @@ G.Render = (() => {
 
   // ---------------- the map ----------------
   // Tiles: "Pokémon-inspired 16x16 tiles" by RedVoxel (CC BY-SA 3.0), assets/tiles/redvoxel.png. [col, row] of 16 px.
-  const TILES = new Image();
+  const TILES = G.Assets.img('assets/tiles/redvoxel.png');
   let tilesReady = false;
-  TILES.onload = () => { tilesReady = true; };
-  TILES.src = 'assets/tiles/redvoxel.png';
+  TILES.addEventListener('load', () => { tilesReady = true; });
   const T = { grass: [[5, 5], [6, 5], [4, 8], [6, 8]], sand: [4, 5],
               flowers: [[7, 0], [7, 1], [7, 3], [7, 4]], bushes: [[0, 5], [1, 5]], hedge: [1, 6],
               fence: [1, 9], post: [0, 9] };
   const tile = (x, t, dx, dy) => x.drawImage(TILES, t[0] * 16, t[1] * 16, 16, 16, Math.round(dx), Math.round(dy), 16, 16);
   // From the Ninja Adventure asset pack by Pixel-boy and AAA (CC0): pine trees and the base's house.
-  const NATURE = new Image(), HOUSE = new Image();
-  NATURE.src = 'assets/tiles/ninja-nature.png'; HOUSE.src = 'assets/tiles/ninja-house.png';
+  const NATURE = G.Assets.img('assets/tiles/ninja-nature.png'), HOUSE = G.Assets.img('assets/tiles/ninja-house.png');
   const SPR = { pine: [NATURE, 32, 0, 32, 32], cluster: [NATURE, 0, 32, 64, 48], house: [HOUSE, 192, 0, 64, 48] };
   /** Draws a sprite [img, sx, sy, w, h] with its feet (bottom centre) at (fx, fy). */
   const sprite = (x, sp, fx, fy) => x.drawImage(sp[0], sp[1], sp[2], sp[3], sp[4], Math.round(fx - sp[3] / 2), Math.round(fy - sp[4]), sp[3], sp[4]);

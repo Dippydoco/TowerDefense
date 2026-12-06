@@ -17,7 +17,7 @@ G.Dialogue = (() => {
     ball:  { src: 'assets/professor/mad-professor-battle-2.png', w: 80, h: 80, frames: 1, figure: 79 }
   };
   const imgs = {};
-  for (const [k, p] of Object.entries(POSES)) { const i = new Image(); i.src = p.src; imgs[k] = i; }
+  for (const [k, p] of Object.entries(POSES)) imgs[k] = G.Assets.img(p.src);
 
   /** A canvas showing the professor in a pose, about `height` CSS px tall, in whole-pixel steps (stays sharp). */
   function portrait(height) {

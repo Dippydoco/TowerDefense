@@ -5,6 +5,11 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T17:53Z', v: '0.6.1', title: 'Faster, more reliable loading', fix: [
+    'Refreshing after an update could load a mix of old and new files and break the game. Every file now carries the version number, and the game checks for a newer version when it starts (and tells you if one arrives while you play).',
+    'Sprites that failed to download (on a slow or patchy connection) stayed missing until you refreshed. They are now retried automatically.',
+    'Levels now wait for every Pokémon they use, behind a short loading screen, instead of starting with grey placeholder blobs. The level preview starts loading them in the background.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T17:47Z', v: '0.6.0', title: 'Meet Professor Ryan: the tutorial', new: [
     'Professor Ryan now welcomes new players: a visual-novel style intro explains the Shade and your job, and asks your name.',
     'The Training Grounds teach the game step by step the first time: moving, building, starting waves, gold, evolving, flyers, wild Pokémon and catching, Potions, speed, hidden Diglett, Mankey and the Snorlax boss. He points at what he\'s talking about, and the level waits while he talks.',
