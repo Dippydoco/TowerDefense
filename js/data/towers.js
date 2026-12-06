@@ -17,17 +17,17 @@
  */
 G.Towers = (() => {
   const ROLES = {
-    single:  { name: 'Single target', tag: 'ONE', colour: '#ff9d4d', desc: 'Fast hits on one enemy. Can hit flyers.',
+    single:  { name: 'Single target', icon: 'dmg', tag: 'ONE', colour: '#ff9d4d', desc: 'Fast hits on one enemy. Can hit flyers.',
                cost: 70, range: 80, dmg: 9, rate: 0.55, cat: 'phys', air: true, shot: 'dart' },
-    splash:  { name: 'Splash', tag: 'SPL', colour: '#ff5f5f', desc: 'Slow attacks that hit a group. Ground only.',
+    splash:  { name: 'Splash', icon: 'blast', tag: 'SPL', colour: '#ff5f5f', desc: 'Slow attacks that hit a group. Ground only.',
                cost: 90, range: 72, dmg: 16, rate: 1.6, radius: 26, cat: 'phys', air: false, shot: 'lob' },
-    special: { name: 'Special', tag: 'SPC', colour: '#b98cff', desc: 'Special damage: strong against high Defence.',
+    special: { name: 'Special', icon: 'spdef', tag: 'SPC', colour: '#b98cff', desc: 'Special damage: strong against high Defence.',
                cost: 85, range: 76, dmg: 14, rate: 1.05, cat: 'spec', air: true, shot: 'orb' },
-    support: { name: 'Support', tag: 'SUP', colour: '#5fd0a0', desc: 'Weak hits that slow enemies down.',
+    support: { name: 'Support', icon: 'slow', tag: 'SUP', colour: '#5fd0a0', desc: 'Weak hits that slow enemies down.',
                cost: 80, range: 66, dmg: 4, rate: 1.1, cat: 'spec', air: true, shot: 'orb', slow: { k: 0.55, t: 1.6 } },
-    blocker: { name: 'Blocker', tag: 'BLK', colour: '#6fa8ff', desc: 'Pokémon that stand on the path and hold enemies.',
+    blocker: { name: 'Blocker', icon: 'blockers', tag: 'BLK', colour: '#6fa8ff', desc: 'Pokémon that stand on the path and hold enemies.',
                cost: 75, range: 56, dmg: 0, rate: 1, cat: 'phys', air: false, soldiers: 2, shp: 70, sdmg: 6, srate: 0.9, respawn: 9 },
-    econ:    { name: 'Economy', tag: 'ECO', colour: '#ffd23f', desc: 'Extra gold every wave, and a weak attack.',
+    econ:    { name: 'Economy', icon: 'gold', tag: 'ECO', colour: '#ffd23f', desc: 'Extra gold every wave, and a weak attack.',
                cost: 100, range: 62, dmg: 5, rate: 1.0, cat: 'phys', air: true, shot: 'dart', gold: 15 }
   };
   const ROLE_ORDER = ['blocker', 'splash', 'single', 'special', 'support', 'econ'];
@@ -100,5 +100,27 @@ G.Towers = (() => {
   const cost = (line, tier) => Math.round(ROLES[LINES[line].role].cost * TIER[tier].cost / 5) * 5;
   const dexAt = (line, tier) => LINES[line].dex[Math.min(tier, 3) - 1];
 
-  return { ROLES, ROLE_ORDER, TIER, LINES, STARTERS, cost, dexAt };
+  /**
+   * A tower's base numbers at a tier (and branch at tier 4), before research, line level and high ground, for the
+   * menus. Mirrors the core of stats() in js/game/sim.js (which adds the player's bonuses on top).
+   */
+  function statsAt(id, tier, branch = null) {
+    const line = LINES[id], role = ROLES[line.role], T = TIER[tier], br = branch != null ? line.branches[branch].fx : {};
+    const k = key => (line[key] || 1) * (br[key] || 1);
+    const st = {
+      role: line.role, cost: cost(id, tier), air: br.air != null ? br.air : role.air, detect: !!line.detect,
+      range: role.range * T.range * k('rangeK'), dmg: role.dmg * T.dmg * k('dmgK'), rate: role.rate * T.rate * k('rateK'),
+      radius: (role.radius || 0) * k('radiusK'), gold: role.gold ? role.gold * tier + (br.gold || 0) : 0,
+      slow: br.slow || role.slow, burn: br.burn, stun: br.stun, sleep: br.sleep, chain: br.chain || 0, multi: br.multi || 1,
+      airK: br.airK || 1, back: br.back, heal: br.heal || 0
+    };
+    if (line.role === 'blocker') {
+      st.soldiers = br.soldiers || line.soldiers || role.soldiers;
+      st.shp = role.shp * T.hp * (line.shpK || 1) * (br.shpK || 1);
+      st.sdmg = role.sdmg * T.dmg * (line.sdmgK || 1) * (br.sdmgK || 1);
+    }
+    return st;
+  }
+
+  return { ROLES, ROLE_ORDER, TIER, LINES, STARTERS, cost, dexAt, statsAt };
 })();

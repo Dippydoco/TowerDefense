@@ -22,13 +22,51 @@ G.UI = (() => {
     for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
     return el;
   }
-  const show = (...els) => { root().replaceChildren(...els); };
+  const show = (...els) => { for (const e of els) if (e.classList && e.classList.contains('page')) grass(e); root().replaceChildren(...els); };
   const modal = (...kids) => { const m = h('div.modal-bg', h('div.modal.box', ...kids)); m.addEventListener('pointerdown', e => { if (e.target === m) m.remove(); }); root().append(m); return m; };
   const closeModals = () => root().querySelectorAll('.modal-bg').forEach(m => m.remove());
   const star = (on) => h('span.star' + (on ? '.on' : ''), '★');
   const typeChip = t => h('span.type', { style: `background:${G.Types.COLOUR[t]}` }, G.Types.name(t));
-  const roleChip = r => h('span.role', { style: `border-color:${G.Towers.ROLES[r].colour};color:${G.Towers.ROLES[r].colour}` }, G.Towers.ROLES[r].name);
+  const roleChip = r => h('span.role', { style: `border-color:${G.Towers.ROLES[r].colour};color:${G.Towers.ROLES[r].colour}` }, G.Icons.el(G.Towers.ROLES[r].icon, 1), G.Towers.ROLES[r].name);
   const berries = n => h('span.berries', G.Items.el('oran-berry', 1, 'sm'), String(n));
+  /** A stat with its icon: value in bold, the name as a tooltip (and as a label when `label` is true). */
+  const stat = (icon, value, name, label) => h('span.stat', { title: name }, G.Icons.el(icon, 2), h('b', String(value)), label ? h('small', name) : null);
+  const pct = k => Math.round(k * 100) + '%';
+  /** A tower's numbers as icon chips (the main ones, then its extra effects). */
+  function towerChips(st, { flags = true } = {}) {
+    const out = [];
+    if (st.role === 'blocker') {
+      out.push(stat('blockers', '×' + st.soldiers, 'Blockers on the path'), stat('hp', Math.round(st.shp), 'Blocker health'), stat('dmg', Math.round(st.sdmg), 'Blocker damage'));
+    } else {
+      out.push(stat('dmg', Math.round(st.dmg), 'Damage per hit'), stat('rate', (1 / st.rate).toFixed(1) + '/s', 'Attacks per second'), stat('range', Math.round(st.range), 'Range'));
+      if (st.radius) out.push(stat('blast', Math.round(st.radius), 'Blast size'));
+    }
+    if (st.gold) out.push(stat('gold', '+' + st.gold, 'Gold every wave'));
+    if (st.slow) out.push(stat('slow', '-' + pct(1 - st.slow.k), 'Slows enemies'));
+    if (st.burn) out.push(stat('burn', st.burn.dps + '/s', 'Burns for ' + st.burn.t + 's'));
+    if (st.stun) out.push(stat('stun', pct(st.stun.chance), 'Stun chance'));
+    if (st.sleep) out.push(stat('sleep', pct(st.sleep.chance), 'Sleep chance'));
+    if (st.chain) out.push(stat('chain', '+' + st.chain, 'Jumps to more enemies'));
+    if (st.multi > 1) out.push(stat('multi', '×' + st.multi, 'Enemies hit at once'));
+    if (st.back) out.push(stat('back', pct(st.back.chance), 'Chance to send an enemy back'));
+    if (st.heal) out.push(stat('heal', st.heal + '/s', 'Heals nearby blockers'));
+    if (st.airK > 1) out.push(stat('air', '×' + st.airK, 'Damage to flyers'));
+    if (flags && st.role !== 'blocker') out.push(st.air ? stat('air', 'Air', 'Hits flying enemies') : stat('ground', 'Ground', 'Ground enemies only'));
+    if (flags && st.detect) out.push(stat('detect', 'Detect', 'Hits hidden enemies'));
+    return h('div.stats', out);
+  }
+  /** An enemy's numbers as icon chips. */
+  function enemyChips(e) {
+    const out = [stat('hp', e.hp, 'Health'), stat('speed', e.spd, 'Speed'), stat('def', pct(e.def), 'Defence (blocks physical damage)'), stat('spdef', pct(e.spdef), 'Sp. Def (blocks special damage)'), stat('gold', e.gold, 'Gold when beaten')];
+    if (e.lives > 1) out.push(stat('lives', e.lives, 'Lives lost if it gets through'));
+    if (e.fly) out.push(stat('air', 'Flying', 'Only towers that hit flyers can hit it; blockers can\'t stop it'));
+    if (e.hidden) out.push(stat('hidden', 'Hidden', 'Only detecting towers (or a trainer nearby) can hit it'));
+    if (e.chase) out.push(stat('chase', 'Chases', 'Knocks down trainers on the path'));
+    if (e.evolve) out.push(stat('evolve', G.Enemies[e.evolve.into].name, 'Evolves ' + pct(e.evolve.at) + ' of the way along the path'));
+    if (e.split) out.push(stat('multi', e.split.n + ' ' + G.Enemies[e.split.into].name, 'Splits when beaten'));
+    if (e.boss) out.push(stat('boss', 'Boss', 'Mini-boss'));
+    return h('div.stats', out);
+  }
 
   /** While a level is played the menus hide, and the margins around the game show darkened grass. */
   function setPlaying(on) {
@@ -263,7 +301,8 @@ G.UI = (() => {
     let diff = diffSel || (rec && rec.best) || 'normal';
     const { es } = threats(L);
     const diffs = h('div.diffs', Object.entries(G.Levels.DIFFICULTY).map(([k, d]) =>
-      h('button.diff' + (k === diff ? '.on' : ''), { style: `--c:${d.colour}`, onclick: () => preview(L, k) }, d.name, h('small', Math.round(d.hp * 100) + '% health · ' + Math.round(d.reward * 100) + '% rewards'))));
+      h('button.diff' + (k === diff ? '.on' : ''), { style: `--c:${d.colour}`, onclick: () => preview(L, k) }, d.name,
+        h('div.stats', stat('hp', Math.round(d.hp * 100) + '%', 'Enemy health'), h('span.stat', { title: 'Rewards' }, G.Items.el('oran-berry', 1, 'sm'), h('b', Math.round(d.reward * 100) + '%'))))));
     modal(
       h('h2', L.name),
       h('p', L.desc),
@@ -292,12 +331,12 @@ G.UI = (() => {
         const l = d.loadout[i];
         if (!l) return h('div.slot.empty', 'Empty');
         const Ln = G.Towers.LINES[l];
-        return h('button.slot', { onclick: () => { d.loadout.splice(i, 1); render(); } }, G.Sprites.portrait(Ln.dex[0], 1), h('b', Ln.name), roleChip(Ln.role), h('small', 'tap to remove'));
+        return h('button.slot', { onclick: () => { d.loadout.splice(i, 1); render(); }, title: 'Tap to remove' }, G.Sprites.portrait(Ln.dex[0], 1), h('div', h('b', Ln.name), roleChip(Ln.role)), h('span.x', '×'));
       }));
       owned.replaceChildren(...Object.keys(G.Towers.LINES).filter(G.Save.owns).map(l => {
         const Ln = G.Towers.LINES[l], inL = d.loadout.includes(l);
         return h('button.card' + (inL ? '.in' : ''), { onclick: () => { if (inL) d.loadout.splice(d.loadout.indexOf(l), 1); else if (d.loadout.length < 5) d.loadout.push(l); render(); } },
-          G.Sprites.portrait(Ln.dex[0], 1), h('b', Ln.name), roleChip(Ln.role), typeChip(Ln.type), h('small', 'Lv ' + d.collection[l].lvl));
+          G.Sprites.portrait(Ln.dex[0], 1), h('b', Ln.name), h('div.row.center', roleChip(Ln.role)), h('small', G.Types.name(Ln.type) + ' · Lv ' + d.collection[l].lvl));
       }));
       const roles = new Set(d.loadout.map(l => G.Towers.LINES[l].role));
       const bonus = Math.min(10, Math.max(0, roles.size - 3) * 5);
@@ -307,7 +346,7 @@ G.UI = (() => {
             spec = d.loadout.some(l => G.Towers.ROLES[G.Towers.LINES[l].role].cat === 'spec');
       warn.replaceChildren(...out.map(o => {
         const ok = o.k === 'fly' ? air : o.k === 'hidden' ? detect : o.k === 'def' ? spec : true;
-        return h('div' + (ok ? '.ok' : '.bad'), (ok ? '✓ ' : '! ') + o.s);
+        return h('div' + (ok ? '.ok' : '.bad'), h('b', ok ? '✓' : '!'), G.Icons.el({ fly: 'air', hidden: 'hidden', def: 'def', spdef: 'spdef', chase: 'chase' }[o.k], 2), h('span', o.s));
       }));
       bag.replaceChildren(h('b', `Bag ${total()}/${bagSize}`), ...Object.entries(G.TrainerData.BALLS).map(([k, b]) => h('span.ballctl',
         h('button.mini', { onclick: () => { if (carry[k] > 0) carry[k]--; render(); } }, '−'),
@@ -328,7 +367,7 @@ G.UI = (() => {
     render();
     show(h('div.screen.page',
       h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Loadout'), h('span.pill', L.name), h('span.pill', { style: `color:${G.Levels.DIFFICULTY[diff].colour}` }, G.Levels.DIFFICULTY[diff].name)),
-      h('div.page-body',
+      h('div.page-body.loadout',
         h('div.panel', h('h3', 'Your 5 towers'), slots, cover, warn),
         h('div.panel', h('h3', 'Your collection · tap to add or remove'), owned),
         h('div.panel', h('h3', 'Trainer'), skillsRow, specRow, h('div.form-row', bag))),
@@ -456,91 +495,111 @@ G.UI = (() => {
   function towersScreen(sel) {
     const d = D(), ids = Object.keys(G.Towers.LINES);
     sel = typeof sel === 'string' ? sel : ids.find(G.Save.owns);
-    const grid = h('div.grid', ids.map(l => {
+    const grid = h('div.grid.tgrid', ids.map(l => {
       const L = G.Towers.LINES[l], own = G.Save.owns(l), seen = own || d.seen[l];
       const p = G.Sprites.portrait(L.dex[0], 1); if (!seen) p.classList.add('sil');
-      return h('button.card' + (l === sel ? '.in' : '') + (own ? '' : '.locked'), { onclick: () => towersScreen(l) }, p, h('b', seen ? L.name : '???'), own ? h('small', 'Lv ' + d.collection[l].lvl) : h('small.muted', seen ? 'Seen' : 'Unknown'));
+      return h('button.card' + (l === sel ? '.in' : '') + (own ? '' : '.locked'), { onclick: () => towersScreen(l) }, p, h('b', seen ? L.name : '???'),
+        own ? h('small', G.Icons.el(G.Towers.ROLES[L.role].icon, 1), ' Lv ' + d.collection[l].lvl) : h('small.muted', seen ? 'Seen' : 'Unknown'));
     }));
     const L = G.Towers.LINES[sel], R = G.Towers.ROLES[L.role], own = G.Save.owns(sel), c = d.collection[sel];
     let detail;
     if (!own && !d.seen[sel]) detail = h('div.detail.box', h('h2', '???'), h('p.muted', 'Catch this Pokémon in a level to unlock it as a tower.'));
     else {
       const cost = own ? G.Save.levelCost(c.lvl) : null;
+      const tiers = [1, 2, 3].map(t => G.Towers.statsAt(sel, t));
+      // A compact table: one column per evolution, one row per stat.
+      const rows = L.role === 'blocker'
+        ? [['blockers', 'Blockers', s => '×' + s.soldiers], ['hp', 'Health', s => Math.round(s.shp)], ['dmg', 'Damage', s => Math.round(s.sdmg)]]
+        : [['dmg', 'Damage', s => Math.round(s.dmg)], ['rate', 'Attacks / s', s => (1 / s.rate).toFixed(1)], ['range', 'Range', s => Math.round(s.range)]];
+      if (tiers[0].radius) rows.push(['blast', 'Blast', s => Math.round(s.radius)]);
+      if (tiers[0].gold) rows.push(['gold', 'Gold / wave', s => '+' + s.gold]);
+      if (tiers[0].slow) rows.push(['slow', 'Slow', s => '-' + pct(1 - s.slow.k)]);
+      rows.unshift(['gold', 'Cost', s => s.cost]);
+      const table = h('table.stat-table',
+        h('tr', h('th'), L.dex.map((dex, i) => h('th', G.Sprites.portrait(dex, 1), h('small', G.SPECIES_NAME(dex))))),
+        rows.map(([ic, name, f]) => h('tr', h('td.lbl', G.Icons.el(ic, 2), name), tiers.map(t => h('td', f(t))))));
       detail = h('div.detail.box',
-        h('h2', L.name), h('div.row', roleChip(L.role), typeChip(L.type), L.detect ? h('span.chip', 'Detects hidden') : null),
-        h('p', R.desc),
-        h('div.evo', L.dex.filter((v, i, a) => a.indexOf(v) === i).map((dex, i) => [i ? h('span.arrow', '>') : null, h('div.mon-card', G.Sprites.portrait(dex, 2), h('small', G.SPECIES_NAME(dex)))])),
-        h('h3', 'Final tier: choose one'),
-        L.branches.map((b, i) => h('div.branch', h('b', (i ? 'B · ' : 'A · ') + b.name), ' ', h('span.muted', b.desc))),
-        own ? [h('h3', 'Level ' + c.lvl + ' / 10'), h('p.muted', `+${(c.lvl - 1) * 2}% damage and health. Candy: ${c.candy} (from catching it again).`),
+        h('div.detail-head', G.Sprites.portrait(L.dex[0], 2),
+          h('div', h('h2', L.name), h('div.row.wrap', roleChip(L.role), typeChip(L.type),
+            tiers[0].role === 'blocker' ? null : tiers[0].air ? stat('air', 'Hits flyers', 'Hits flying enemies') : stat('ground', 'Ground only', 'Ground enemies only'),
+            L.detect ? stat('detect', 'Detects', 'Hits hidden enemies') : null))),
+        h('p.desc', R.desc),
+        table,
+        h('h3', 'Final tier · pick one in a level'),
+        h('div.branches', L.branches.map((b, i) => h('div.branch', h('div.branch-head', h('span.key', i ? 'B' : 'A'), h('b', b.name)), h('p', b.desc), towerChips(G.Towers.statsAt(sel, 4, i), { flags: false })))),
+        own ? h('div.lvl-row',
+          h('div', h('b', 'Level ' + c.lvl + ' / 10'), h('div.xpbar', h('i', { style: `width:${c.lvl * 10}%` })), h('small.muted', `+${(c.lvl - 1) * 2}% damage and health · ${c.candy} Candy`)),
           c.lvl < 10 ? h('button.btn.gold', { disabled: d.berries < cost.berries || c.candy < cost.candy, onclick: () => { d.berries -= cost.berries; c.candy -= cost.candy; c.lvl++; G.Save.save(); towersScreen(sel); } },
-            'Level up: ', berries(cost.berries), ` + ${cost.candy} Candy`) : h('p.gold', 'Max level')]
+            'Level up ', berries(cost.berries), G.Items.el('rare-candy', 1, 'sm'), cost.candy) : h('b.gold', 'Max level'))
           : h('p.muted', 'Seen, not caught yet. Catch it in a level where it appears.'));
     }
     show(h('div.screen.page', h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Towers'), h('span.pill', `${ids.filter(G.Save.owns).length}/${ids.length} caught`), h('div.grow'), h('span.pill', berries(d.berries))),
-      h('div.page-body.two', h('div.panel', grid), detail)));
+      h('div.page-body.two.towers-page', h('div.panel', grid), detail)));
   }
 
   // ---------------- research ----------------
   function researchScreen() {
     const d = D(), RS = G.TrainerData.RESEARCH, COST = G.TrainerData.RESEARCH_COST;
+    const icon = { blocker: 'blockers', splash: 'blast', single: 'dmg', special: 'spdef', support: 'slow', trainer: 'speed' };
     const cols = Object.entries(RS).map(([id, b]) => {
-      const lv = G.Save.research(id);
-      return h('div.rcol.panel', h('h3', b.name), b.nodes.map((n, i) => {
-        const owned = i < lv, nextUp = i === lv, can = nextUp && G.Save.starsFree() >= COST[i];
-        return h('button.rnode' + (owned ? '.owned' : can ? '.can' : ''), { disabled: !can && !owned, onclick: () => { if (can) { d.research[id]++; G.Save.save(); researchScreen(); } } },
-          h('span', n), h('small', owned ? 'Done' : COST[i] + ' ★'));
-      }));
+      const lv = G.Save.research(id), R = G.Towers.ROLES[id];
+      return h('div.rtrack', { style: `--c:${R ? R.colour : '#ffd23f'}` },
+        h('div.rtrack-head', G.Icons.el(icon[id] || 'star', 2), h('b', b.name), h('small', lv + '/' + b.nodes.length)),
+        b.nodes.map((n, i) => {
+          const owned = i < lv, nextUp = i === lv, can = nextUp && G.Save.starsFree() >= COST[i];
+          return h('button.rnode' + (owned ? '.owned' : can ? '.can' : nextUp ? '.next' : ''), { disabled: !can, onclick: () => { if (can) { d.research[id]++; G.Save.save(); researchScreen(); } } },
+            h('span.pip', owned ? '✓' : ''), h('span.rtext', n), h('span.rcost', owned ? '' : [COST[i], G.Icons.el('star', 1)]));
+        }));
     });
     show(h('div.screen.page', h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Research'), h('div.grow'),
-        h('span.pill', h('span.ico-star', '★'), ` ${G.Save.starsFree()} to spend`),
+        h('span.pill', G.Icons.el('star', 2), ` ${G.Save.starsFree()} to spend`),
         h('button.btn.small', { onclick: () => { for (const k of Object.keys(d.research)) d.research[k] = 0; G.Save.save(); researchScreen(); } }, 'Refund all')),
-      h('p.muted.pad', 'Spend stars from levels on permanent upgrades. Refunds are free, so experiment.'),
-      h('div.page-body.rgrid', cols)));
+      h('div.page-body', h('p.muted.lede', 'Spend stars from levels on permanent upgrades, in order down each track. Refunds are free, so experiment.'),
+        h('div.rgrid', cols))));
   }
 
   // ---------------- shop ----------------
   function shopScreen() {
     const d = D();
     show(h('div.screen.page', h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Shop'), h('div.grow'), h('span.pill', berries(d.berries))),
-      h('div.page-body', h('p.muted', `Balls for catching wild Pokémon. You carry up to ${G.Save.bagSize()} into a level.`),
+      h('div.page-body.narrow', h('p.muted.lede', `Balls for catching wild Pokémon. You carry up to ${G.Save.bagSize()} into a level.`),
         h('div.shop', Object.entries(G.TrainerData.BALLS).map(([k, b]) => h('div.shopitem.box',
-          G.Items.el(G.Items.BALL[k], 2), h('b', b.name), h('small.muted', `${Math.round(b.k * 100)}% catch power · you have ${d.bag[k]}`),
+          G.Items.el(G.Items.BALL[k], 2), h('b', b.name), h('div.stats', stat('crit', Math.round(b.k * 100) + '%', 'Catch power'), h('span.stat', { title: 'In your bag' }, G.Items.el(G.Items.BALL[k], 1, 'sm'), h('b', '×' + d.bag[k]))),
           h('div.row.center', [1, 5].map(n => h('button.btn' + (d.berries >= b.price * n ? '.gold' : ''), { disabled: d.berries < b.price * n, onclick: () => { d.berries -= b.price * n; d.bag[k] += n; G.Save.save(); shopScreen(); } },
             `Buy ${n} · `, berries(b.price * n))))))))));
   }
 
   // ---------------- field guide ----------------
   function guideScreen() {
-    const d = D();
-    const rows = Object.entries(G.Enemies).map(([k, e]) => {
+    const d = D(), all = Object.entries(G.Enemies), seenN = all.filter(([k]) => d.enemies[k]).length;
+    const cards = all.map(([k, e]) => {
       const seen = d.enemies[k];
-      const p = G.Sprites.portrait(e.dex, 1); if (!seen) p.classList.add('sil');
-      const props = [];
-      if (e.fly) props.push('Flying'); if (e.hidden) props.push('Hidden'); if (e.chase) props.push('Knocks down trainers');
-      if (e.def >= 0.5) props.push('High Defence'); if (e.spdef >= 0.5) props.push('High Sp. Def');
-      if (e.evolve) props.push('Evolves at ' + e.evolve.at * 100 + '% of the path'); if (e.split) props.push(`Splits into ${e.split.n} ${G.Enemies[e.split.into].name}`);
-      if (e.boss) props.push('Mini-boss');
-      return h('div.guide-row' + (seen ? '' : '.locked'), p, h('div', h('b', seen ? e.name : '???'), seen ? h('div.row.wrap', e.types.map(typeChip)) : null,
-        seen ? h('small.muted', `Health ${e.hp} · speed ${e.spd}${props.length ? ' · ' + props.join(' · ') : ''}`) : h('small.muted', 'Not met yet')));
+      const p = G.Sprites.portrait(e.dex, 2); if (!seen) p.classList.add('sil');
+      return h('div.gcard' + (seen ? '' : '.locked') + (e.boss ? '.boss' : ''), h('div.gpic', p),
+        h('div.gbody', h('div.ghead', h('b', seen ? e.name : '???'), seen ? e.types.map(typeChip) : null),
+          seen ? enemyChips(e) : h('small.muted', 'Not met yet')));
     });
-    show(h('div.screen.page', h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Field Guide')), h('div.page-body', h('div.panel', rows))));
+    show(h('div.screen.page', h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Field Guide'), h('span.pill', `${seenN}/${all.length} seen`)),
+      h('div.page-body', h('div.ggrid', cards))));
   }
 
   // ---------------- settings ----------------
   function settingsScreen() {
+    const keys = [['WASD / arrows', 'Move (or click / tap where to go)'], ['Z X C V B', 'Build on the spot you stand on'], ['U', 'Upgrade (evolve)'], ['J / K', 'Pick the final branch'],
+      ['T', 'Change target'], ['Del', 'Sell'], ['1 / 2', 'Use your skills'], ['Space', 'Throw a ball'], ['Tab', 'Switch ball'], ['N', 'Next wave'], ['F', 'Speed'], ['P / Esc', 'Pause']];
     show(h('div.screen.page', h('div.page-head', h('button.btn.small', { onclick: worldMap }, '< Map'), h('h1', 'Settings')),
-      h('div.page-body', h('div.panel',
-        h('h3', 'Controls'),
-        h('p', 'Move with WASD / arrow keys, or click / tap where to go. Stand on a stone spot to build there (click the ring, or Z X C V B).'),
-        h('p', 'U upgrade (evolve) · J / K pick the final branch · T target · Delete sell · 1, 2 skills · Space throw a ball · Tab switch ball · N next wave · F speed · P pause.'),
-        h('h3', 'Progress'),
-        h('button.btn.danger', { onclick: () => modal(h('h2', 'Reset progress?'), h('p', 'This deletes your towers, trainer, stars and Berries on this device. It can\'t be undone.'),
-          h('div.actions', h('button.btn', { onclick: closeModals }, 'Cancel'), h('button.btn.danger', { onclick: () => { G.Save.reset(); closeModals(); worldMap(); } }, 'Reset'))) }, 'Reset progress'),
-        h('h3', 'Credits'),
-        h('p.muted', 'Trainer sprites: Trainer battlers - Character Customization Resources (Gen 4) by Coffee Cup / Poltergeist. Map tiles: Pokémon-inspired 16x16 tiles by RedVoxel (CC BY-SA 3.0); trees and the base\'s house from the Ninja Adventure asset pack by Pixel-boy and AAA (CC0). Item icons: Pokémon item sprites via the PokéAPI sprites repository.'),
-        h('p.muted', 'Pokémon sprites: PMD SpriteCollab artists (CC BY-NC 4.0), listed in CREDITS-sprites.md. Fonts: m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet (OFL). Pokémon is © Nintendo, Creatures Inc. and GAME FREAK; this is a free, non-profit fan project.'),
-        h('p.muted', 'Version: ' + (G.CHANGELOG[0] ? 'v' + G.CHANGELOG[0].v + ' (' + G.CHANGELOG[0].at + ')' : ''))))));
+      h('div.page-body.narrow',
+        h('div.panel', h('h3', 'Controls'), h('div.keys', keys.map(([k, a]) => [h('kbd', k), h('span', a)]))),
+        h('div.panel', h('h3', 'Progress'), h('div.row', h('span.muted', 'Delete everything saved on this device.'), h('div.grow'),
+          h('button.btn.danger', { onclick: () => modal(h('h2', 'Reset progress?'), h('p', 'This deletes your towers, trainer, stars and Berries on this device. It can\'t be undone.'),
+            h('div.actions', h('button.btn', { onclick: closeModals }, 'Cancel'), h('button.btn.danger', { onclick: () => { G.Save.reset(); closeModals(); worldMap(); } }, 'Reset'))) }, 'Reset progress'))),
+        h('div.panel.credits', h('h3', 'Credits'),
+          h('p', h('b', 'Pokémon sprites '), 'PMD SpriteCollab artists (CC BY-NC 4.0), listed in CREDITS-sprites.md.'),
+          h('p', h('b', 'Trainer sprites '), 'Character Customization Resources (Gen 4) by Coffee Cup / Poltergeist.'),
+          h('p', h('b', 'Map '), 'Pokémon-inspired 16x16 tiles by RedVoxel (CC BY-SA 3.0); trees and the house from the Ninja Adventure pack by Pixel-boy and AAA (CC0).'),
+          h('p', h('b', 'Item icons '), 'Pokémon item sprites via the PokéAPI sprites repository.'),
+          h('p', h('b', 'Fonts '), 'm6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet (OFL).'),
+          h('p.muted', 'Pokémon is © Nintendo, Creatures Inc. and GAME FREAK. This is a free, non-profit fan project. ' + (G.CHANGELOG[0] ? 'Version v' + G.CHANGELOG[0].v + '.' : ''))))));
   }
 
   return { h, title, worldMap, preview, pause, results, setPlaying };

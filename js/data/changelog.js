@@ -5,6 +5,14 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T17:05Z', v: '0.5.0', title: 'Cleaner menus, stat icons and range previews', new: [
+    'Every stat now has an icon: damage, attacks per second, range, blast size, health, speed, Defence, Sp. Def, gold, and effects like slow, burn, stun and sleep.',
+    'Range preview: while you hover a Pokémon to build, an evolution or a final branch, its range is drawn around the spot (with the current range dashed when upgrading).',
+    'Towers: a compact table compares each evolution\'s stats, and the two final branches sit side by side with their stats.',
+    'Research is laid out as six tracks with progress, the Field Guide as cards with each enemy\'s stats, and Settings lists the controls as keys.'
+  ], fix: [
+    'Menu pages no longer stretch text across the whole screen: they sit in a centred column, over the grass, with tighter spacing.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T16:54Z', v: '0.4.3', title: 'A living world map', new: [
     'The world map comes alive: trees sway in the breeze, gusts of wind sweep across with leaves and wind streaks, the level flags flap, the river sparkles as it flows, cloud shadows drift over and the Shade pulses over its grove.',
     'Wild Pokémon pass through now and then: one steps out of the house and walks the road, others wander in from the edges, and Pidgey, Butterfree or Hoppip fly over. Butterflies flutter over Pollen Path.'

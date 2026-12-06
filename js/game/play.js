@@ -187,8 +187,32 @@ G.Play = (() => {
     const ring = ringOptions();
     info = null;
     if (ring) {
+      // Range preview for the option under the mouse: the new range (filled), and the current one (dashed) when upgrading.
+      const hovO = ring.opts.find(o => Math.hypot(o.x - mouse.x, o.y - mouse.y) <= 12);
+      if (hovO && (hovO.kind === 'build' || hovO.kind === 'upgrade' || hovO.kind === 'branch')) {
+        const sp = ring.spot, t = sp.tower;
+        const st = hovO.kind === 'build' ? S.stats({ line: hovO.line, tier: 1, branch: null, owner: local, spot: sp })
+          : S.stats({ ...t, tier: hovO.kind === 'branch' ? 4 : hovO.tier, branch: hovO.kind === 'branch' ? hovO.b : t.branch });
+        const col = G.Towers.ROLES[G.Towers.LINES[hovO.line].role].colour, pulse = 0.5 + 0.5 * Math.sin(now / 180);
+        const r = st.range;
+        ctx.save();
+        ctx.globalAlpha = 0.16 + 0.04 * pulse; ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, r, 0, 6.2832); ctx.fill();
+        ctx.globalAlpha = 0.85; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 4]); ctx.lineDashOffset = -now / 60;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, r, 0, 6.2832); ctx.stroke();
+        if (t && t.st && Math.abs(t.st.range - r) > 0.5) {
+          ctx.globalAlpha = 0.5; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.lineDashOffset = 0;
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, t.st.range, 0, 6.2832); ctx.stroke();
+        }
+        if (st.radius) {   // blast size, shown at the edge of the range
+          ctx.globalAlpha = 0.35; ctx.setLineDash([]); ctx.strokeStyle = '#ffb060';
+          ctx.beginPath(); ctx.arc(sp.x + r * 0.7, sp.y - r * 0.7, st.radius, 0, 6.2832); ctx.stroke();
+        }
+        ctx.restore();
+      }
       for (const o of ring.opts) {
-        const hov = Math.hypot(o.x - mouse.x, o.y - mouse.y) <= 12;
+        const hov = o === hovO;
         const afford = o.kind === 'sell' || o.kind === 'target' || me.gold >= o.price;
         ctx.fillStyle = '#0b1838'; ctx.beginPath(); ctx.arc(o.x, o.y, 13.5, 0, 6.2832); ctx.fill();
         const g = ctx.createLinearGradient(0, o.y - 12, 0, o.y + 12);
@@ -289,9 +313,24 @@ G.Play = (() => {
   function drawInfo(ctx, o, spot) {
     const x = Math.round(G.W / 2 - 150), y = G.H - 74, w = 300, h = 40;
     let title = '', lines2 = [];
-    const statLine = st => st.role === 'blocker'
-      ? `${st.soldiers} blocker${st.soldiers > 1 ? 's' : ''} · ${Math.round(st.shp)} HP · ${st.sdmg.toFixed(0)} dmg`
-      : `${st.dmg.toFixed(0)} dmg · every ${st.rate.toFixed(2)}s · range ${Math.round(st.range)}${st.radius ? ' · blast ' + Math.round(st.radius) : ''}${st.air ? ' · hits flyers' : ''}`;
+    // A row of stat icons and values: { stats: [[icon, text], ...] }.
+    const statLine = st => {
+      const a = st.role === 'blocker'
+        ? [['blockers', '×' + st.soldiers], ['hp', Math.round(st.shp)], ['dmg', st.sdmg.toFixed(0)]]
+        : [['dmg', st.dmg.toFixed(0)], ['rate', (1 / st.rate).toFixed(1) + '/s'], ['range', Math.round(st.range)]];
+      if (st.radius) a.push(['blast', Math.round(st.radius)]);
+      if (st.gold) a.push(['gold', '+' + st.gold]);
+      if (st.slow) a.push(['slow', '-' + Math.round((1 - st.slow.k) * 100) + '%']);
+      if (st.burn) a.push(['burn', st.burn.dps + '/s']);
+      if (st.stun) a.push(['stun', Math.round(st.stun.chance * 100) + '%']);
+      if (st.sleep) a.push(['sleep', Math.round(st.sleep.chance * 100) + '%']);
+      if (st.chain) a.push(['chain', '+' + st.chain]);
+      if (st.multi > 1) a.push(['multi', '×' + st.multi]);
+      if (st.heal) a.push(['heal', st.heal + '/s']);
+      if (st.role !== 'blocker') a.push(st.air ? ['air', 'air'] : ['ground', 'ground']);
+      if (st.detect) a.push(['detect', '']);
+      return { stats: a };
+    };
     if (o.kind === 'build') {
       const L = G.Towers.LINES[o.line], R = G.Towers.ROLES[L.role];
       title = `${L.name}  ·  ${R.name}  ·  ${G.Types.name(L.type)}`;
@@ -312,7 +351,17 @@ G.Play = (() => {
     } else { title = 'Build spot'; lines2 = ['Pick a Pokémon from your loadout to build here.', spot.kind === 'high' ? 'High ground: +20% range.' : '']; }
     panel(ctx, x, y, w, h);
     text(ctx, title, x + 8, y + 9, '#ffe27a', 9);
-    lines2.forEach((l, i) => text(ctx, l, x + 8, y + 21 + i * 10, '#e6ecff', 8, 'left', 400));
+    lines2.forEach((l, i) => {
+      const ly = y + 21 + i * 10;
+      if (typeof l === 'string') return text(ctx, l, x + 8, ly, '#e6ecff', 8, 'left', 400);
+      let cx = x + 6;
+      ctx.font = G.Engine.font(8, 700);
+      for (const [ic, v] of l.stats) {
+        G.Icons.draw(ctx, ic, cx, ly - 5);
+        cx += 12;
+        if (v !== '') { text(ctx, String(v), cx, ly + 1, '#ffffff', 8); cx += ctx.measureText(String(v)).width + 6; } else cx += 2;
+      }
+    });
   }
 
   return { start, stop, active, update, draw, setPaused, get sim() { return S; } };

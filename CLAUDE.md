@@ -43,7 +43,10 @@ a level is played.
   `levels.js` (regions, levels, waves, difficulties), `trainer.js` (skills, specialties, balls, research, looks),
   `types.js` (type chart), `species.js` + `sprites-meta.js` (generated), `changelog.js`.
 - `js/core/` — `engine.js` (canvas, fixed 60 steps/s loop, input), `rng.js` (seeded random), `sprites.js`
-  (Pokémon animations), `store.js` (td_ storage), `account.js` (shared sign-in, read only).
+  (Pokémon animations), `store.js` (td_ storage), `account.js` (shared sign-in, read only), `items.js` (Pokémon item
+  icons: balls, Potion, Repel…, from `assets/items/`), `icons.js` (the 11x11 pixel stat icons: damage, range, health…,
+  drawn in code; use them for any stat shown in a menu or the HUD).
+- `js/ui/menu-fx.js` — the animated world map on the main menu (wind, trees, leaves, wandering Pokémon).
 - `js/game/sim.js` — **the level simulation.** Deterministic: driven only by commands (`sim.cmd`), seeded random,
   no clock, no `Math.random()`. Keep it that way: co-op will run it in lockstep on every computer from the same
   commands. Drawing and input never change its state directly.
