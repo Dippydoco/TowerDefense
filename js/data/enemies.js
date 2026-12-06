@@ -29,5 +29,15 @@ G.Enemies = {
   gyarados:  { name: 'Gyarados',  dex: 130, hp: 600,  spd: 30, def: 0.3,  spdef: 0.2,  types: ['water', 'flying'], gold: 40, lives: 3, hit: 18 },
   diglett:   { name: 'Diglett',   dex: 50,  hp: 50,   spd: 42, def: 0.1,  spdef: 0.1,  types: ['ground'], gold: 5, hidden: true },
   dugtrio:   { name: 'Dugtrio',   dex: 51,  hp: 220,  spd: 34, def: 0.2,  spdef: 0.1,  types: ['ground'], gold: 15, split: { into: 'diglett', n: 3 } },
+  // Mossy Crossing and Pollen Path
+  paras:      { name: 'Paras',      dex: 46,  hp: 74,   spd: 30, def: 0.2,  spdef: 0.3,  types: ['bug', 'grass'], gold: 6 },
+  venonat:    { name: 'Venonat',    dex: 48,  hp: 96,   spd: 34, def: 0.1,  spdef: 0.35, types: ['bug', 'poison'], gold: 8 },
+  venomoth:   { name: 'Venomoth',   dex: 49,  hp: 120,  spd: 46, def: 0.1,  spdef: 0.3,  types: ['bug', 'poison'], gold: 11, fly: true },
+  bellsprout: { name: 'Bellsprout', dex: 69,  hp: 56,   spd: 50, def: 0.05, spdef: 0.2,  types: ['grass', 'poison'], gold: 5 },
+  weepinbell: { name: 'Weepinbell', dex: 70,  hp: 170,  spd: 40, def: 0.1,  spdef: 0.3,  types: ['grass', 'poison'], gold: 12, hit: 8 },
+  ledyba:     { name: 'Ledyba',     dex: 165, hp: 44,   spd: 50, def: 0.05, spdef: 0.15, types: ['bug', 'flying'], gold: 5, fly: true },
+  sunkern:    { name: 'Sunkern',    dex: 191, hp: 30,   spd: 40, def: 0.05, spdef: 0.05, types: ['grass'], gold: 3 },
+  pineco:     { name: 'Pineco',     dex: 204, hp: 170,  spd: 24, def: 0.6,  spdef: 0.1,  types: ['bug'], gold: 12, hit: 8 },
+  heracross:  { name: 'Heracross',  dex: 214, hp: 1700, spd: 20, def: 0.45, spdef: 0.15, types: ['bug', 'fighting'], gold: 100, lives: 4, hit: 32, hitRate: 1.4, boss: true },
   snorlax:   { name: 'Snorlax',   dex: 143, hp: 2200, spd: 16, def: 0.3,  spdef: 0.3,  types: ['normal'], gold: 120, lives: 5, hit: 40, hitRate: 1.6, boss: true }
 };

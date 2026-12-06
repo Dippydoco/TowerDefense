@@ -56,41 +56,72 @@ G.Sim = (() => {
       caught: [], queue: []
     };
 
-    // ---------------- the path ----------------
-    const P = level.path.map(([x, y]) => ({ x, y }));
-    const segLen = [];
-    let total = 0;
-    for (let i = 0; i < P.length - 1; i++) { const l = Math.hypot(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y); segLen.push(l); total += l; }
-    S.pathLen = total;
-    S.posAt = d => {
-      d = Math.max(0, Math.min(total, d));
-      for (let i = 0; i < segLen.length; i++) {
-        if (d <= segLen[i] || i === segLen.length - 1) {
-          const k = segLen[i] ? d / segLen[i] : 0, a = P[i], b = P[i + 1];
-          return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: b.x - a.x, dy: b.y - a.y };
+    // ---------------- the paths ----------------
+    // A level has one path, or several (level.paths) that may merge: each enemy walks one of them (e.pi).
+    function makePath(pts) {
+      const P = pts.map(([x, y]) => ({ x, y }));
+      const segLen = [];
+      let total = 0;
+      for (let i = 0; i < P.length - 1; i++) { const l = Math.hypot(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y); segLen.push(l); total += l; }
+      const posAt = d => {
+        d = Math.max(0, Math.min(total, d));
+        for (let i = 0; i < segLen.length; i++) {
+          if (d <= segLen[i] || i === segLen.length - 1) {
+            const k = segLen[i] ? d / segLen[i] : 0, a = P[i], b = P[i + 1];
+            return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: b.x - a.x, dy: b.y - a.y };
+          }
+          d -= segLen[i];
         }
-        d -= segLen[i];
-      }
-      return { x: P[0].x, y: P[0].y, dx: 1, dy: 0 };
-    };
-    /** Distance along the path of the point nearest (x, y). */
-    S.nearestD = (x, y) => {
-      let best = 0, bestDist = 1e9, acc = 0;
-      for (let i = 0; i < segLen.length; i++) {
-        const a = P[i], b = P[i + 1], l = segLen[i] || 1;
-        let k = ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / (l * l);
-        k = Math.max(0, Math.min(1, k));
-        const px = a.x + (b.x - a.x) * k, py = a.y + (b.y - a.y) * k, dd = Math.hypot(px - x, py - y);
-        if (dd < bestDist) { bestDist = dd; best = acc + k * l; }
-        acc += l;
-      }
+        return { x: P[0].x, y: P[0].y, dx: 1, dy: 0 };
+      };
+      /** Distance along the path of the point nearest (x, y). */
+      const nearestD = (x, y) => {
+        let best = 0, bestDist = 1e9, acc = 0;
+        for (let i = 0; i < segLen.length; i++) {
+          const a = P[i], b = P[i + 1], l = segLen[i] || 1;
+          let k = ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / (l * l);
+          k = Math.max(0, Math.min(1, k));
+          const px = a.x + (b.x - a.x) * k, py = a.y + (b.y - a.y) * k, dd = Math.hypot(px - x, py - y);
+          if (dd < bestDist) { bestDist = dd; best = acc + k * l; }
+          acc += l;
+        }
+        return best;
+      };
+      return { pts, total, posAt, nearestD };
+    }
+    S.paths = (level.paths || [level.path]).map(makePath);
+    const main = S.paths[0], total = main.total;
+    S.pathLen = total; S.posAt = main.posAt; S.nearestD = main.nearestD;        // the main path (path 0)
+    /** The nearest point on any path: { pi, d, x, y, dist }. */
+    S.nearestAny = (x, y) => {
+      let best = null;
+      S.paths.forEach((P, pi) => { const d = P.nearestD(x, y), p = P.posAt(d), dist = Math.hypot(p.x - x, p.y - y); if (!best || dist < best.dist) best = { pi, d, x: p.x, y: p.y, dist }; });
       return best;
     };
+
+    // ---------------- zones (level.zones): patches of the map that do something ----------------
+    // pollen { x, y, r, every, t, k, phase }: every `every` s the flowers puff; enemies inside (not flyers, not
+    // Grass types) are slowed to k of their speed for t s.
+    S.zones = (level.zones || []).map((z, i) => ({ ...z, i, cd: z.phase != null ? z.phase : z.every }));
+    function stepZones(dt) {
+      if (S.wave < 0) return;
+      for (const z of S.zones) {
+        if ((z.cd -= dt) > 0) continue;
+        z.cd += z.every;
+        if (z.kind === 'pollen') {
+          for (const e of S.enemies) {
+            if (e.dead || e.inBall || e.E.fly || e.E.types.includes('grass') || Math.hypot(e.x - z.x, e.y - z.y) > z.r) continue;
+            e.slowK = e.slowT > 0 ? Math.min(e.slowK, z.k) : z.k; e.slowT = Math.max(e.slowT, z.t);
+          }
+          ev('pollen', { z });
+        }
+      }
+    }
 
     // ---------------- players (trainers) ----------------
     opts.players.forEach((pl, i) => {
       const mods = researchMods(pl.research || {});
-      const start = S.posAt(total - 40);
+      const start = main.posAt(total - 40);
       S.players.push({
         i, name: pl.name, look: pl.look, loadout: pl.loadout, skills: pl.skills, specialty: pl.specialty, mods,
         lineBonus: pl.lineBonus || (() => 1),
@@ -149,7 +180,7 @@ G.Sim = (() => {
 
     function placeSoldiers(t) {
       const st = t.st;
-      const d = S.nearestD(t.spot.x, t.spot.y), p = S.posAt(d);
+      const p = S.nearestAny(t.spot.x, t.spot.y);
       t.rally = { x: p.x, y: p.y };
       const n = st.soldiers;
       const keep = t.soldiers || [];
@@ -205,21 +236,21 @@ G.Sim = (() => {
     }
 
     // ---------------- enemies ----------------
-    function spawnEnemy(kind, d = 0, hpK = 1) {
+    function spawnEnemy(kind, d = 0, hpK = 1, pi = 0) {
       const E = G.Enemies[kind];
-      const p = S.posAt(d);
+      const p = S.paths[pi].posAt(d);
       const hp = E.hp * diff.hp * hpK;
-      const e = { id: S.nextId++, kind, E, d, x: p.x, y: p.y, dx: p.dx, dy: p.dy, hp, max: hp, slowT: 0, slowK: 1,
+      const e = { id: S.nextId++, kind, E, d, pi, x: p.x, y: p.y, dx: p.dx, dy: p.dy, hp, max: hp, slowT: 0, slowK: 1,
                   stunT: 0, sleepT: 0, burn: null, blockedBy: null, hitCd: 0, flashT: 0, dead: false };
       S.enemies.push(e);
       return e;
     }
-    function spawnWild(line) {
+    function spawnWild(line, pi = 0) {
       const L = T().LINES[line];
-      const p = S.posAt(0);
+      const p = S.paths[pi].posAt(0);
       const hp = 160 * diff.hp;
       const e = { id: S.nextId++, kind: 'wild', wild: line, E: { name: L.name, dex: L.dex[0], spd: 36, def: 0.1, spdef: 0.1, types: [L.type], gold: 0 },
-                  d: 0, x: p.x, y: p.y, dx: p.dx, dy: p.dy, hp, max: hp, slowT: 0, slowK: 1, stunT: 0, sleepT: 0, burn: null,
+                  d: 0, pi, x: p.x, y: p.y, dx: p.dx, dy: p.dy, hp, max: hp, slowT: 0, slowK: 1, stunT: 0, sleepT: 0, burn: null,
                   blockedBy: null, hitCd: 0, flashT: 0, dead: false, weak: false, flee: 1 };
       S.enemies.push(e);
       ev('wild', { e });
@@ -250,7 +281,7 @@ G.Sim = (() => {
       const owner = src && src.tower && S.players[src.tower.owner] ? src.tower.owner : 0;
       S.players[owner].gold += e.E.gold;
       ev('die', { e, gold: e.E.gold });
-      if (e.E.split) for (let i = 0; i < e.E.split.n; i++) spawnEnemy(e.E.split.into, Math.max(0, e.d - i * 10));
+      if (e.E.split) for (let i = 0; i < e.E.split.n; i++) spawnEnemy(e.E.split.into, Math.max(0, e.d - i * 10), 1, e.pi);
     }
 
     function addStatus(e, st, t) {
@@ -273,9 +304,11 @@ G.Sim = (() => {
       }
       S.wave++;
       S.waveT = 0; S.nextT = 0; S.counting = false;
+      // A group's path: a number, or 'alt' to take turns between the paths.
+      const pathOf = (g, i) => g.path === 'alt' ? i % S.paths.length : Math.min(S.paths.length - 1, g.path || 0);
       for (const g of waves[S.wave]) {
-        if (g.wild) S.spawns.push({ at: g.at || 0, wild: g.wild });
-        else for (let i = 0; i < g.n; i++) S.spawns.push({ at: (g.at || 0) + i * g.gap, e: g.e });
+        if (g.wild) S.spawns.push({ at: g.at || 0, wild: g.wild, pi: pathOf(g, 0) });
+        else for (let i = 0; i < g.n; i++) S.spawns.push({ at: (g.at || 0) + i * g.gap, e: g.e, pi: pathOf(g, i) });
       }
       S.spawns.sort((a, b) => a.at - b.at);
       // Economy towers pay out at the start of each wave.
@@ -349,8 +382,10 @@ G.Sim = (() => {
         (st.air || !e.E.fly) && (!e.E.hidden || st.detect || S.players.some(p => Math.hypot(p.x - e.x, p.y - e.y) < 50)) &&
         Math.hypot(e.x - t.spot.x, e.y - t.spot.y) <= st.range);
       if (t.mode === 'strong') inRange.sort((a, b) => b.hp - a.hp);
-      else if (t.mode === 'last') inRange.sort((a, b) => a.d - b.d);
-      else inRange.sort((a, b) => b.d - a.d);
+      // first / last: by how far each still has to go (paths can differ in length)
+      const left = e => S.paths[e.pi].total - e.d;
+      if (t.mode === 'last') inRange.sort((a, b) => left(b) - left(a));
+      else if (t.mode !== 'strong') inRange.sort((a, b) => left(a) - left(b));
       return inRange;
     }
 
@@ -487,10 +522,10 @@ G.Sim = (() => {
         }
         const spd = e.E.spd * (e.slowT > 0 ? e.slowK : 1) * (e.wild ? (e.weak ? 0.5 : 1) * e.flee : 1);
         e.d += spd * dt;
-        const p = S.posAt(e.d);
+        const PA = S.paths[e.pi], p = PA.posAt(e.d);
         e.x = p.x; e.y = p.y; e.dx = p.dx; e.dy = p.dy;
         // Evolving halfway (Magikarp → Gyarados).
-        if (e.E.evolve && e.d >= S.pathLen * e.E.evolve.at) {
+        if (e.E.evolve && e.d >= PA.total * e.E.evolve.at) {
           const ratio = e.hp / e.max;
           e.kind = e.E.evolve.into; e.E = G.Enemies[e.kind];
           e.max = e.E.hp * diff.hp; e.hp = e.max * ratio;
@@ -498,7 +533,7 @@ G.Sim = (() => {
         }
         // Chasers knock down trainers standing on the path.
         if (e.E.chase) for (const pl of S.players) if (pl.downT <= 0 && Math.hypot(pl.x - e.x, pl.y - e.y) < 12) { pl.downT = 4; pl.tx = null; ev('down', { p: pl.i }); }
-        if (e.d >= S.pathLen) {
+        if (e.d >= PA.total) {
           e.dead = true;
           if (e.wild) { ev('fled', { e }); continue; }
           S.lives -= e.E.lives || 1;
@@ -551,7 +586,7 @@ G.Sim = (() => {
         S.waveT += dt;
         while (S.spawns.length && S.spawns[0].at <= S.waveT) {
           const sp = S.spawns.shift();
-          if (sp.wild) spawnWild(sp.wild); else spawnEnemy(sp.e);
+          if (sp.wild) spawnWild(sp.wild, sp.pi); else spawnEnemy(sp.e, 0, 1, sp.pi);
         }
         // Once a wave has fully arrived, the next one comes by itself after WAVE_GAP seconds (or earlier if called).
         if (!S.spawns.length && S.wave < level.waves.length - 1) {
@@ -560,6 +595,7 @@ G.Sim = (() => {
         }
       }
       stepPlayers(dt);
+      stepZones(dt);
       stepTowers(dt);
       stepShots(dt);
       stepEnemies(dt);

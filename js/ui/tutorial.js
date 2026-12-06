@@ -31,10 +31,17 @@ G.Tutorial = (() => {
       case 'grove': { const f = [...document.querySelectorAll('.flag')].pop(); return f ? fromEl(f.querySelector('.stop'), { noRing: true }) : null; }
     }
     if (!S) return null;
-    const P = S.level.path;
+    const P = S.paths[0].pts;
     switch (name) {
       case 'base': return fromGame(P[P.length - 1][0] - 30, P[P.length - 1][1] - 10, 34);
       case 'entrance': return fromGame(24, P[0][1], 28);
+      case 'entrance2': { const Q = S.paths[1] ? S.paths[1].pts : P; return fromGame(24, Q[0][1], 28); }
+      case 'merge': {   // where the paths meet: the first point they share
+        const A = S.paths[0].pts, B = (S.paths[1] || S.paths[0]).pts, m = A.find(p => B.some(q => q[0] === p[0] && q[1] === p[1]));
+        return m ? fromGame(m[0], m[1], 30) : null;
+      }
+      case 'pollen': return S.zones[0] ? fromGame(S.zones[0].x, S.zones[0].y, 26) : null;
+      case 'pollen2': return S.zones[1] ? fromGame(S.zones[1].x, S.zones[1].y, 26) : null;
       case 'lives': return fromGame(24, 14, 14);
       case 'gold': return fromGame(64, 14, 14);
       case 'wave': return fromGame(320, 24, 0);
@@ -66,11 +73,32 @@ G.Tutorial = (() => {
     on = isTutLevel(S.level) && !D().level;
     stepT = 0; waiting = false; cur = null; cooldown = 0;
     if (on) run('welcome');
+    else if (T().levels && T().levels[S.level.id] && !done('level:' + S.level.id)) {   // a new level's introduction
+      const id = 'level:' + S.level.id;
+      waiting = true;
+      G.Dialogue.scene(T().levels[S.level.id].map(l => ({ ...l })), { where, dim: false }).then(() => { waiting = false; mark(id); });
+    }
+    watch = !on;
+  }
+  // Outside the Training Grounds: just a few one-off moments (G.TUTORIAL.levelEvents), like a new boss arriving.
+  let watch = false;
+  function watchEvents() {
+    if (!S || waiting || G.Dialogue.blocking()) return;
+    const ev = T().levelEvents || {};
+    for (const kind of Object.keys(ev)) {
+      const id = 'event:' + kind;
+      if (done(id)) continue;
+      const e = S.enemies.find(e => e.kind === kind && !e.dead && e.x > 4 && e.x < G.W - 4);
+      if (!e) continue;
+      focus.boss = e; waiting = true;
+      G.Dialogue.scene(ev[kind].map(l => ({ ...l })), { where, dim: false }).then(() => { waiting = false; mark(id); });
+      return;
+    }
   }
   function levelEnd(won) {
     G.Dialogue.clearHint(true);
     if (on) { if (won) { D().level = true; D().after = true; } G.Save.save(); }
-    on = false; S = null;
+    on = false; watch = false; S = null;
   }
   const done = id => D().steps[id];
   function mark(id) { D().steps[id] = true; G.Save.save(); }
@@ -95,6 +123,7 @@ G.Tutorial = (() => {
 
   /** Called every frame while a level runs (by G.Play). */
   function update(dt) {
+    if (watch) return watchEvents();
     if (!on || !S || waiting) return;
     if (cooldown > 0) { cooldown -= dt; return; }
     stepT += dt;

@@ -82,7 +82,10 @@ regenerate `js/data/species.js` names if needed.
   top of the map section of `js/game/render.js`. Build spots are still drawn in code.
 - **Levels are laid out by hand** in `js/data/levels.js` (`scene`: house, plateau, fences, flowers, bushes, trees,
   and `mons`, wild Pokémon that live on the map as scenery; their sprites come in through `tools/import_sprites.js`).
-  A level without `scene` gets random scenery.
+  A level without `scene` gets random scenery. A level can have several `paths` that merge (wave groups pick one with
+  `path: n` or `'alt'`) and `zones` (e.g. Pollen Path's pollen beds, which slow enemies; see `js/game/sim.js`).
+  **Run `node tools/check_levels.js` after laying out a level:** it reports anything overlapping a path, a build spot,
+  the HUD or other scenery, so nothing clips.
 - Credits for all of it: `CREDITS-sprites.md` and the Settings screen.
 
 Fonts in `assets/fonts` are copies of Megamon's (m6x11 by Daniel Linssen, Pixeloid Sans by GGBotNet, OFL).

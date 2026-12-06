@@ -46,8 +46,28 @@ G.Render = (() => {
       }
     }
     // Flower and bush tiles carry their own grass, so one too close to the path or a spot would cover it: skip those.
-    const clear = (tx, ty) => { const cx = tx * 16 + 8, cy = ty * 16 + 8, p = S.posAt(S.nearestD(cx, cy));
-      return Math.hypot(p.x - cx, p.y - cy) > 32 && !S.spots.some(s => Math.hypot(s.x - cx, s.y - cy) < 28); };
+    const clear = (tx, ty) => { const cx = tx * 16 + 8, cy = ty * 16 + 8;
+      return S.nearestAny(cx, cy).dist > 32 && !S.spots.some(s => Math.hypot(s.x - cx, s.y - cy) < 28) && !(sc.keepClear || []).some(([x0, y0, x1, y1]) => cx > x0 && cx < x1 && cy > y0 && cy < y1); };
+    // Big tile pieces from the RedVoxel sheet, placed by tile position: [tx, ty].
+    const piece = (sx, sy, w, h, tx, ty) => x.drawImage(TILES, sx, sy, w, h, tx * 16, ty * 16, w, h);
+    for (const [tx, ty] of sc.rings || []) piece(0, 0, 32, 32, tx, ty);              // a mossy rock ring
+    for (const [tx, ty] of sc.smallRings || []) piece(32, 32, 32, 32, tx, ty);
+    for (const [tx, ty] of sc.ledges || []) piece(64, 48, 48, 16, tx, ty), piece(64, 64, 48, 16, tx, ty + 1);   // a low rock ledge
+    for (const [tx, ty] of sc.hedges || []) piece(16, 96, 16, 16, tx, ty);
+    for (const [tx, ty] of sc.stumps || []) piece(0, 96, 16, 16, tx, ty);
+    // Pollen beds (level.zones): a round bed of pink and white flowers around each zone.
+    for (const z of S.zones || []) {
+      x.fillStyle = 'rgba(40,90,50,.35)'; x.beginPath(); x.ellipse(z.x, z.y + 2, z.bed || 20, (z.bed || 20) * 0.6, 0, 0, 6.2832); x.fill();
+      x.fillStyle = 'rgba(120,200,120,.5)'; x.beginPath(); x.ellipse(z.x, z.y, (z.bed || 20) - 3, ((z.bed || 20) - 3) * 0.6, 0, 0, 6.2832); x.fill();
+      const n = 14;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * 6.2832 + rnd() * 0.3, rr = (z.bed || 20) * (0.25 + rnd() * 0.6);
+        const fx = Math.round(z.x + Math.cos(a) * rr), fy = Math.round(z.y + Math.sin(a) * rr * 0.6);
+        x.fillStyle = '#2f7a3a'; x.fillRect(fx, fy + 1, 1, 2);
+        x.fillStyle = rnd() < 0.6 ? '#ff8ac8' : '#fff0f8'; x.fillRect(fx - 1, fy - 1, 3, 3);
+        x.fillStyle = '#ffe14a'; x.fillRect(fx, fy, 1, 1);
+      }
+    }
     for (const [tx, ty, n] of sc.flowers || []) { const f = T.flowers[Math.floor(rnd() * T.flowers.length)]; for (let i = 0; i < n; i++) if (clear(tx + i, ty)) tile(x, f, (tx + i) * 16, ty * 16); }
     for (const [tx, ty] of sc.bushes || []) if (clear(tx, ty)) tile(x, T.bushes[Math.floor(rnd() * 2)], tx * 16, ty * 16);
     for (const f of sc.fences || []) {
@@ -69,25 +89,26 @@ G.Render = (() => {
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     // Grass: the tileset's grass tiles, mixed at random.
     for (let ty = 0; ty < G.H; ty += 16) for (let tx = 0; tx < G.W; tx += 16) tile(x, T.grass[Math.floor(rnd() * T.grass.length)], tx, ty);
-    const nearPath = (px, py, r) => S.nearestD && Math.hypot(...(p => [p.x - px, p.y - py])(S.posAt(S.nearestD(px, py)))) < r;
+    const nearPath = (px, py, r) => S.nearestAny(px, py).dist < r;
     const nearSpot = (px, py, r) => S.spots.some(s => Math.hypot(s.x - px, s.y - py) < r);
     // Path: the tileset's soft light-green edge, then sand (its sand tile as a texture), then pebbles.
     const stroke = (w, col) => {
       x.strokeStyle = col; x.lineWidth = w; x.lineJoin = 'round'; x.lineCap = 'round';
-      x.beginPath(); L.path.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke();
+      x.beginPath(); for (const P of S.paths) P.pts.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke();
     };
+    // Sand clearings under the build spots (scene levels, not on high ground): drawn before the path, so a spot close
+    // to the path never covers its edge.
+    if (L.scene) for (const s of S.spots) if (s.kind !== 'high') x.drawImage(TILES, 68, 110, 40, 32, Math.round(s.x - 20), Math.round(s.y - 8), 40, 32);
     const sandC = document.createElement('canvas'); sandC.width = sandC.height = 16; tile(sandC.getContext('2d'), T.sand, 0, 0);
     stroke(38, '#70c0a0'); stroke(32, '#a0d0c0'); stroke(29, '#c4a078'); stroke(27, x.createPattern(sandC, 'repeat'));
-    for (let d = 0; d < S.pathLen; d += 3) {
+    for (const P of S.paths) for (let d = 0; d < P.total; d += 3) {
       if (rnd() < 0.55) continue;
-      const p = S.posAt(d), n = Math.hypot(p.dx, p.dy) || 1, off = (rnd() - 0.5) * 24;
+      const p = P.posAt(d), n = Math.hypot(p.dx, p.dy) || 1, off = (rnd() - 0.5) * 24;
       x.fillStyle = rnd() < 0.5 ? '#b08460' : '#e8dca0';
       x.fillRect(Math.round(p.x - p.dy / n * off), Math.round(p.y + p.dx / n * off), rnd() < 0.2 ? 2 : 1, 1);
     }
     if (L.scene) {
       drawScene(x, S, L.scene, rnd);
-      // Sand clearings under the build spots (not on high ground).
-      for (const s of S.spots) if (s.kind !== 'high') x.drawImage(TILES, 68, 110, 40, 32, Math.round(s.x - 20), Math.round(s.y - 8), 40, 32);
     } else {
     // Flowers: the tileset's flower tiles, in small patches.
     for (let i = 0; i < 26; i++) {
@@ -183,6 +204,12 @@ G.Render = (() => {
         case 'pay': text(e.x, e.y - 30, '+' + e.gold, '#ffd23f'); break;
         case 'stun': text(e.e.x, e.e.y - 24, 'Stunned', '#fff27a'); break;
         case 'sleep': text(e.e.x, e.e.y - 24, 'Asleep', '#9fb4ff'); break;
+        case 'pollen': {   // a pollen bed puffs: a pink cloud over its area
+          const z = e.z;
+          rings.push({ x: z.x, y: z.y, r0: 6, r1: z.r, t: 0, life: 0.7, col: '#ffb8e0' });
+          for (let i = 0; i < 40; i++) { const a = Math.random() * 6.2832, rr = Math.random() * z.r; parts.push({ x: z.x + Math.cos(a) * rr * 0.4, y: z.y + Math.sin(a) * rr * 0.25, vx: Math.cos(a) * rr * 1.1, vy: Math.sin(a) * rr * 0.6 - 6, life: 1.1, t: 0, col: Math.random() < 0.7 ? '#ffc8e8' : '#fff6a0', g: -4 }); }
+          break;
+        }
         case 'teleport': burst(e.e.x, e.e.y - 8, '#f95587', 8, 40, 0.4); break;
         case 'enemyEvolve': rings.push({ x: e.e.x, y: e.e.y - 10, r0: 2, r1: 36, t: 0, life: 0.6, col: '#b07cff' }); text(e.e.x, e.e.y - 40, e.e.E.name + '!', '#ff8fb0', true); break;
         case 'skill': rings.push({ x: e.x, y: e.y - 6, r0: 6, r1: e.r, t: 0, life: 0.5, col: { potion: '#7cf0a0', repel: '#ff9d4d', xattack: '#ffd23f', lure: '#ff8fb0' }[e.id] }); break;
@@ -218,11 +245,24 @@ G.Render = (() => {
     ctx.drawImage(ground, 0, 0);
     const now = performance.now() / 1000;
     // The Shade's mist at the entrance.
-    const st = S.level.path[0], nx = S.level.path[1];
-    for (let i = 0; i < 6; i++) {
-      const k = (now * 0.3 + i / 6) % 1;
-      ctx.fillStyle = `rgba(70, 30, 110, ${0.22 * (1 - k)})`;
-      ctx.beginPath(); ctx.arc(Math.max(4, st[0] + 20) + Math.sin(now + i) * 6, nx[1] + Math.cos(now * 0.7 + i * 2) * 10, 16 + k * 24, 0, 6.2832); ctx.fill();
+    for (const P of S.paths) {
+      const st = P.pts[0], nx = P.pts[1];
+      if (P !== S.paths[0] && S.paths.some(Q => Q !== P && Q.pts[0][0] === st[0] && Q.pts[0][1] === st[1])) continue;
+      // Mist sits just inside the map where the path comes in (from the left, top or bottom edge).
+      const mx = Math.max(4, Math.min(G.W - 4, st[0] < 0 ? st[0] + 44 : st[0] > G.W ? st[0] - 44 : nx[0]));
+      const my = Math.max(4, Math.min(G.H - 4, st[1] < 0 ? st[1] + 40 : st[1] > G.H ? st[1] - 40 : nx[1]));
+      for (let i = 0; i < 6; i++) {
+        const k = (now * 0.3 + i / 6) % 1;
+        ctx.fillStyle = `rgba(70, 30, 110, ${0.22 * (1 - k)})`;
+        ctx.beginPath(); ctx.arc(mx + Math.sin(now + i) * 6, my + Math.cos(now * 0.7 + i * 2) * 10, 16 + k * 24, 0, 6.2832); ctx.fill();
+      }
+    }
+    // Pollen beds: a soft glow that builds up before each puff.
+    for (const z of S.zones || []) {
+      const charge = 1 - Math.max(0, z.cd) / z.every;
+      ctx.fillStyle = `rgba(255, 170, 220, ${0.06 + 0.18 * charge * charge})`;
+      ctx.beginPath(); ctx.ellipse(z.x, z.y, z.r * (0.4 + 0.15 * charge), z.r * 0.3 * (0.4 + 0.15 * charge), 0, 0, 6.2832); ctx.fill();
+      if (charge > 0.75 && Math.random() < 0.3) parts.push({ x: z.x + (Math.random() - 0.5) * 30, y: z.y + (Math.random() - 0.5) * 14, vx: 0, vy: -8, t: 0, life: 0.8, col: '#ffd0ec', g: 0 });
     }
 
     const me = S.players[local];

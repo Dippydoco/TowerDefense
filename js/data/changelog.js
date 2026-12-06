@@ -5,6 +5,14 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T23:00Z', v: '0.7.0', title: 'Two new levels: Mossy Crossing and Pollen Path', new: [
+    'Mossy Crossing: two trails through the old stones, one from the north and one from the south, that meet in the middle. Waves come down either trail, or both. A wild Onix lives here.',
+    'Pollen Path: a long winding meadow trail with pink pollen beds that puff every few seconds, slowing any Shaded Pokémon nearby (but not flyers or Grass types). Ends with a Heracross mini-boss. Chansey can be caught here.',
+    'Nine new Pokémon to face: Paras, Venonat, Venomoth, Bellsprout, Weepinbell, Ledyba, Sunkern, Pineco and Heracross.',
+    'Professor Ryan introduces each new level the first time you play it, and warns you when Heracross arrives.'
+  ], fix: [
+    'Training Grounds: a tree no longer stands on a fence, Pokémon no longer hide behind tree trunks, and build spots no longer cut into the edge of the path.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T18:09Z', v: '0.6.3', title: 'An Ultra Ball for your first catch', new: [
     'In the Training Grounds tutorial, Professor Ryan now hands you an Ultra Ball when he teaches you to catch, and puts it straight in your hand. If you don\'t use it, you keep it.'
   ] },

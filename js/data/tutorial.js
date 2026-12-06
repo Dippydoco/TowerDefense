@@ -70,6 +70,32 @@ G.TUTORIAL = {
     ] }
   },
 
+  // The first time each of these levels starts (the level waits while he talks).
+  levels: {
+    v2: [
+      { text: 'Mossy Crossing! Careful here, {name}: there are *two trails*.', pose: 'stand', shout: true },
+      { text: 'Shaded Pokémon can come in from the *north*...', point: 'entrance' },
+      { text: '...or from the *south*! Sometimes both at once.', point: 'entrance2' },
+      { text: 'The two trails *meet in the middle* and leave together. Towers near where they join can hit both!', point: 'merge' },
+      { text: 'Oh, and a wild *Onix* lives among these stones. A Blocker made of rock... I\'d love to see you catch one.', pose: 'ball' }
+    ],
+    v3: [
+      { text: 'Achoo! Excuse me. Welcome to *Pollen Path*, the sneeziest meadow in Verdant Woods.', pose: 'stand' },
+      { text: 'See those *pink flower beds*? Every few seconds they puff out a cloud of sleepy pollen.', point: 'pollen', shout: true },
+      { text: 'Any Shaded Pokémon caught in it gets *drowsy* and slows right down for a moment. Free hits for your towers!', point: 'pollen' },
+      { text: 'Watch the beds *glow pink* just before they puff, and build your towers close by to make the most of it.', point: 'pollen2' },
+      { text: 'But careful: *Grass types* love the stuff, and *flyers* float right over it. Pollen won\'t slow them at all.' },
+      { text: 'And something big has been *rustling* in the flowers at the far end. Be ready for it!', pose: 'ball' }
+    ]
+  },
+  // Big moments in those levels (once each).
+  levelEvents: {
+    heracross: [
+      { text: 'There it is: *Heracross*! That horn could flip a boulder.', shout: true, point: 'boss', pose: 'stand' },
+      { text: 'Its armour shrugs off *physical* hits. *Special* towers like Abra and Gastly will hurt it far more!' }
+    ]
+  },
+
   // Back on the map after the Training Grounds.
   after: [
     { text: 'What a show, {name}! The Training Grounds are safe, thanks to you.', pose: 'stand', shout: true },
