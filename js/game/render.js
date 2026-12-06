@@ -188,6 +188,7 @@ G.Render = (() => {
         case 'skill': rings.push({ x: e.x, y: e.y - 6, r0: 6, r1: e.r, t: 0, life: 0.5, col: { potion: '#7cf0a0', repel: '#ff9d4d', xattack: '#ffd23f', lure: '#ff8fb0' }[e.id] }); break;
         case 'weak': text(e.e.x, e.e.y - 30, 'Weakened! Throw a ball', '#ffd23f', true); break;
         case 'wild': toast = { s: 'A wild ' + e.e.E.name + ' appeared! Weaken it, then throw a ball.', t: 4 }; break;
+        case 'gift': text(e.x, e.y - 30, '+' + e.n + ' ' + G.TrainerData.BALLS[e.kind].name, '#ffe27a', true); burst(e.x, e.y - 18, '#ffd23f', 18, 60, 0.8); break;
         case 'caught': rings.push({ x: e.x, y: e.y - 6, r0: 2, r1: 40, t: 0, life: 0.8, col: '#ffd23f' }); burst(e.x, e.y - 6, '#ffd23f', 24, 80, 0.9);
           text(e.x, e.y - 30, G.Towers.LINES[e.line].name + ' was caught!', '#ffd23f', true); break;
         case 'breakout': text(e.e.x, e.e.y - 30, 'It broke free!', '#ffffff', true); break;

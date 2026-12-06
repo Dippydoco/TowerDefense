@@ -5,6 +5,9 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T18:09Z', v: '0.6.3', title: 'An Ultra Ball for your first catch', new: [
+    'In the Training Grounds tutorial, Professor Ryan now hands you an Ultra Ball when he teaches you to catch, and puts it straight in your hand. If you don\'t use it, you keep it.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T18:00Z', v: '0.6.2', title: 'Name box fix', fix: [
     'When Professor Ryan asked for your name, the box and the OK button ignored clicks, so the intro got stuck. You can now click the box, type your name and press OK (or Enter).'
   ] },

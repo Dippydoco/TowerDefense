@@ -12,6 +12,7 @@
  *   skill {slot}         use trainer skill 0 or 1 where the trainer stands
  *   ball {kind}          choose the ball to throw    throw {}   throw at the nearest weakened wild Pokémon in reach
  *   wave {}              call the next wave (early = bonus gold)
+ *   gift {kind, n}       n balls of a kind go into the bag and in hand (the tutorial's Ultra Ball)
  */
 G.Sim = (() => {
   const T = () => G.Towers, TD = () => G.TrainerData;
@@ -335,6 +336,7 @@ G.Sim = (() => {
         case 'ball': if (pl.bag[c.kind] > 0) pl.ball = c.kind; break;
         case 'throw': throwBall(pl); break;
         case 'wave': callWave(pl); break;
+        case 'gift': if (TD().BALLS[c.kind]) { pl.bag[c.kind] = (pl.bag[c.kind] || 0) + (c.n || 1); pl.ball = c.kind; ev('gift', { p: pl.i, kind: c.kind, n: c.n || 1, x: pl.x, y: pl.y }); } break;
       }
     }
 

@@ -81,7 +81,11 @@ G.Tutorial = (() => {
     if (step.scene) {
       waiting = true;
       G.Dialogue.clearHint(true); cur = null;
-      G.Dialogue.scene(step.scene.map(l => ({ ...l })), { where, dim: false }).then(() => { waiting = false; mark(id); cooldown = 0.6; });
+      G.Dialogue.scene(step.scene.map(l => ({ ...l })), { where, dim: false }).then(() => {
+        waiting = false; mark(id); cooldown = 0.6;
+        // The catching lesson ends with a present: an Ultra Ball, straight into your hand (once).
+        if (step.gift && !done('gift:' + id)) { S.cmd({ p: 0, type: 'gift', kind: step.gift, n: 1 }); mark('gift:' + id); }
+      });
     } else {
       cur = { id, t: 0, time: step.time };
       G.Dialogue.hint(id, step.hint, step.point, where);

@@ -7,6 +7,8 @@
  *   point  something to point at while he says it (see js/ui/tutorial.js for the names)
  *   ask    'name': shows a box to type the player's name
  *   shout  true: the bubble shakes (for exclamations)
+ * A scene step can also have gift: 'ultra' (or 'poke' / 'great'): one ball of that kind goes into the player's
+ * hand when the scene ends.
  *
  * SCENES are full-screen conversations (the game pauses). HINTS are small speech bubbles at the top of the
  * screen while you play; they stay until you've done what they say.
@@ -47,12 +49,13 @@ G.TUTORIAL = {
       { text: 'Flyers ignore the ground: *Splash* towers and *Blockers* can\'t touch them.', point: 'flyer' },
       { text: 'Single target, Special and Support towers can hit them. Hover a tower in the ring to check: a *wing* means it hits flyers.' }
     ] },
-    wild:    { scene: [
+    wild:    { gift: 'ultra', scene: [
       { text: 'Oh! Oh! That one\'s not Shaded. It\'s a *wild Pokémon*, just passing through!', shout: true, point: 'wild', pose: 'ball' },
       { text: 'Your towers will tire it out without hurting it. Once it\'s *weakened*, it slows right down...', point: 'wild' },
-      { text: '...then run close and *throw a ball* with *Space*. Catch it and it joins your team as a new tower!', pose: 'ball' }
+      { text: '...then run close and *throw a ball* with *Space*. Catch it and it joins your team as a new tower!', pose: 'ball' },
+      { text: 'And for your very first catch, take this: an *Ultra Ball*, my best one! It\'s already in your hand.', pose: 'stand', shout: true }
     ] },
-    throw:   { hint: 'It\'s weakened! Run over and press *Space* to throw a ball. Quick, before it gets away!', point: 'wild' },
+    throw:   { hint: 'It\'s weakened! Run over and press *Space* to throw your *Ultra Ball*. Quick, before it gets away!', point: 'wild' },
     potion:  { hint: 'One of your Blockers was knocked out! Stand near it and press *1* to use a *Potion*: it heals and revives them.', point: 'skill', time: 10 },
     speed:   { hint: 'Getting the hang of it! *F* doubles the speed, and calling a wave early (*N*) gives *bonus gold*.', point: 'speed', time: 9 },
     hidden:  { scene: [
