@@ -12,6 +12,15 @@
     });
     G.UI.title();
   });
+  // Sharp text with display scaling (125%, 150%...): one CSS pixel is then a fraction of a screen pixel, so no font
+  // size lands on the pixel fonts' grid. Zooming the menus by round(dpr) / dpr makes one menu pixel a whole number of
+  // screen pixels again (the canvas handles this itself in engine.js).
+  function crisp() {
+    const dpr = devicePixelRatio || 1, z = Math.max(1, Math.round(dpr)) / dpr;
+    for (const el of [document.getElementById('ui'), document.getElementById('version')]) if (el) el.style.zoom = z === 1 ? '' : z;
+  }
+  addEventListener('resize', crisp);
+
   // Version and when it was updated, in the bottom-right corner (from the newest changelog entry).
   const last = G.CHANGELOG[0];
   if (last) {
@@ -22,6 +31,7 @@
     el.title = last.title;
     document.body.append(el);
   }
+  crisp();
   // Don't let the page scroll or the browser's menu appear while playing.
   addEventListener('keydown', e => { if (G.Play.active() && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); });
   document.getElementById('game').addEventListener('contextmenu', e => e.preventDefault());

@@ -5,6 +5,9 @@
  * The newest entry's v and at are the version shown in the corner (js/main.js) and on the game hub's card.
  */
 G.CHANGELOG = [
+  { d: '2026-12-06', at: '2026-12-06T16:01Z', v: '0.3.2', title: 'Sharp text', fix: [
+    'Text was blurry everywhere. The game is now drawn at your screen\'s full resolution, and all text uses the sizes the pixel fonts are designed for, so it\'s sharp in levels and menus, including on screens with display scaling such as 125%.'
+  ] },
   { d: '2026-12-06', at: '2026-12-06T15:55Z', v: '0.3.1', title: 'A cleaner look for the menus', chg: [
     'New title screen on Pokémon-style grass, with the starter Pokémon.',
     'The main menu has a trainer badge with your level, your stars, Berries and balls in one bar, and a row of tiles under the map: Play (the next level), then Trainer, Towers, Research, Shop, Field Guide, Co-op and Settings, each showing something useful (towers caught, stars to spend...). Level flags are numbered.',

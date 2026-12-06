@@ -149,9 +149,10 @@ G.Play = (() => {
 
   // ---------------- drawing ----------------
   function text(ctx, s, x, y, col = '#fff', size = 10, align = 'left', weight = 700) {
-    ctx.font = weight + ' ' + size + 'px ' + FONT; ctx.textAlign = align; ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(s, Math.round(x), Math.round(y) + 1);
-    ctx.fillStyle = col; ctx.fillText(s, Math.round(x), Math.round(y));
+    ctx.font = G.Engine.font(size, weight); ctx.textAlign = align; ctx.textBaseline = 'middle';
+    const X = G.Engine.snap(x), Y = G.Engine.snap(y);
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(s, X, Y + 1);
+    ctx.fillStyle = col; ctx.fillText(s, X, Y);
   }
   /** A rounded rectangle path. */
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
@@ -265,7 +266,7 @@ G.Play = (() => {
     const tt = G.Render.toast;
     if (tt && tt.t > 0) {
       tt.t -= 1 / 60;
-      ctx.font = '700 9px ' + FONT; const w = ctx.measureText(tt.s).width + 16;
+      ctx.font = G.Engine.font(9); const w = ctx.measureText(tt.s).width + 16;
       ctx.globalAlpha = Math.min(1, tt.t * 2);
       panel(ctx, Math.round(G.W / 2 - w / 2), G.H - 30, Math.round(w), 18);
       text(ctx, tt.s, G.W / 2, G.H - 21, '#fff', 9, 'center');
@@ -276,7 +277,7 @@ G.Play = (() => {
   }
 
   function drawTip(ctx, title, body, x, y) {
-    ctx.font = '400 8px ' + FONT;
+    ctx.font = G.Engine.font(8, 400);
     const words = body.split(' '), linesOut = []; let line = '';
     for (const w of words) { if (ctx.measureText(line + w).width > 150) { linesOut.push(line); line = ''; } line += w + ' '; }
     linesOut.push(line);

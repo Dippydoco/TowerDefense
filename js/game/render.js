@@ -247,9 +247,10 @@ G.Render = (() => {
       t.t += dt;
       const a = Math.min(1, (t.life - t.t) / 0.3);
       ctx.globalAlpha = Math.max(0, a);
-      ctx.font = (t.big ? '700 10px' : '700 8px') + ' m6x11, sans-serif';
-      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(t.s, Math.round(t.x), Math.round(t.y - t.t * 14) + 1);
-      ctx.fillStyle = t.col; ctx.fillText(t.s, Math.round(t.x), Math.round(t.y - t.t * 14));
+      ctx.font = G.Engine.font(t.big ? 10 : 8);
+      const X = G.Engine.snap(t.x), Y = G.Engine.snap(t.y - t.t * 14);
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(t.s, X, Y + 1);
+      ctx.fillStyle = t.col; ctx.fillText(t.s, X, Y);
     }
     texts = texts.filter(t => t.t < t.life);
     ctx.globalAlpha = 1;
@@ -308,12 +309,12 @@ G.Render = (() => {
     a.draw(ctx, e.x, e.y - fly, { shade: !e.wild, flash: e.flashT > 0, alpha, scale: e.E.boss ? 1.3 : 1 });
     const h = a.height() * (e.E.boss ? 1.3 : 1) + fly;
     if (e.wild) {
-      ctx.font = '700 10px m6x11, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText('!', e.x, e.y - h - 7);
-      ctx.fillStyle = '#ffd23f'; ctx.fillText('!', e.x, e.y - h - 8);
+      ctx.font = G.Engine.font(10); ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText('!', G.Engine.snap(e.x), G.Engine.snap(e.y - h - 7));
+      ctx.fillStyle = '#ffd23f'; ctx.fillText('!', G.Engine.snap(e.x), G.Engine.snap(e.y - h - 8));
       if (e.weak && Math.random() < 0.3) parts.push({ x: e.x + (Math.random() - 0.5) * 16, y: e.y - Math.random() * h, vx: 0, vy: -20, life: 0.5, t: 0, col: '#fff6a0', g: 0 });
     }
     if (e.hp < e.max && !e.E.boss) hpBar(ctx, e.x, e.y - h - 3, 14, e.hp / e.max, e.wild ? '#ffd23f' : '#5fe07a');
-    if (e.sleepT > 0) { ctx.font = '700 8px m6x11, sans-serif'; ctx.fillStyle = '#dfe5ff'; ctx.fillText('z', e.x + 6, e.y - h - 2 - (now * 8 % 6)); }
+    if (e.sleepT > 0) { ctx.font = G.Engine.font(8); ctx.fillStyle = '#dfe5ff'; ctx.fillText('z', G.Engine.snap(e.x + 6), G.Engine.snap(e.y - h - 2 - (now * 8 % 6))); }
     if (e.stunT > 0) { ctx.fillStyle = '#fff27a'; ctx.fillRect(Math.round(e.x - 5 + Math.sin(now * 10) * 4), Math.round(e.y - h - 2), 2, 2); }
     if (e.burn) { if (Math.random() < 0.2) parts.push({ x: e.x + (Math.random() - 0.5) * 10, y: e.y - Math.random() * h, vx: 0, vy: -18, life: 0.4, t: 0, col: '#ff9d4d', g: 0 }); }
   }
@@ -321,10 +322,10 @@ G.Render = (() => {
   function drawTrainer(ctx, p, now, mine, ringOpen) {
     const frame = p.moving ? Math.floor(now * 8) % 4 : 0;
     G.TrainerArt.draw(ctx, p.x, p.y, p.look, { face: p.face, frame, moving: p.moving, down: p.downT > 0 });
-    ctx.font = '700 8px m6x11, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = G.Engine.font(8); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const label = p.downT > 0 ? 'Knocked down ' + Math.ceil(p.downT) : ringOpen ? '' : p.name;
-    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(label, Math.round(p.x), Math.round(p.y - 27));
-    ctx.fillStyle = mine ? '#ffffff' : '#bfe0ff'; ctx.fillText(label, Math.round(p.x), Math.round(p.y - 28));
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillText(label, G.Engine.snap(p.x), G.Engine.snap(p.y - 27));
+    ctx.fillStyle = mine ? '#ffffff' : '#bfe0ff'; ctx.fillText(label, G.Engine.snap(p.x), G.Engine.snap(p.y - 28));
     if (p.downT > 0) for (let i = 0; i < 3; i++) { const a = now * 4 + i * 2.1; ctx.fillStyle = '#ffd23f'; ctx.fillRect(Math.round(p.x + Math.cos(a) * 7), Math.round(p.y - 12 + Math.sin(a) * 2), 2, 2); }
     if (p.tx != null && mine) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(p.tx, p.ty, 4, 2, 0, 0, 6.2832); ctx.stroke(); }
   }

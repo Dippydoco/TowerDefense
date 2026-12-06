@@ -1,5 +1,8 @@
 /* ============ engine.js — canvas, game loop and input ============
- * - The game is drawn at a fixed size (W x H, pixel art) and scaled up by whole steps to fit the window.
+ * - The game is laid out in W x H game pixels. The canvas itself has the screen's REAL resolution: K device pixels
+ *   per game pixel, K a whole number (device pixels, so display scaling like 125% is accounted for), and every frame
+ *   is drawn with that transform. Pixel art stays sharp (whole multiples) and text is drawn at full resolution
+ *   (G.Engine.font gives sizes that fall on the pixel fonts' grid, so it's never blurry).
  * - The loop runs the game in fixed steps of STEP seconds (steady physics whatever the frame rate), then draws.
  * - Input: G.Input.mouse (in game pixels), G.Input.down(code) for held keys, G.Input.hit(code) for keys pressed
  *   since the last step, and clicks queued for the game.
@@ -11,20 +14,35 @@ G.H = 360;
 
 G.Engine = (() => {
   const STEP = 1 / 60;
-  let canvas, ctx, scale = 1, game = null, last = 0, acc = 0;
+  let canvas, ctx, K = 1, game = null, last = 0, acc = 0;
 
   function fit() {
-    const k = Math.min(innerWidth / G.W, innerHeight / G.H);
-    scale = k >= 1 ? Math.floor(k) : k;              // whole steps keep the pixels sharp
-    canvas.style.width = G.W * scale + 'px';
-    canvas.style.height = G.H * scale + 'px';
+    const dpr = devicePixelRatio || 1;
+    K = Math.max(1, Math.floor(Math.min(innerWidth * dpr / G.W, innerHeight * dpr / G.H)));
+    canvas.width = G.W * K; canvas.height = G.H * K;
+    canvas.style.width = G.W * K / dpr + 'px';
+    canvas.style.height = G.H * K / dpr + 'px';
   }
+
+  /**
+   * A canvas font that's sharp: `size` is the wanted size in game pixels; it's snapped so that on screen it's a whole
+   * multiple of the font's grid (m6x11: 16 px, used for weight 600+; Pixeloid Sans: 9 px, weight 400).
+   */
+  function font(size, weight = 700) {
+    const grid = weight >= 600 ? 16 : 9;
+    const n = Math.max(1, Math.round(size * K / grid));
+    return `${weight >= 600 ? 700 : 400} ${n * grid / K}px m6x11, sans-serif`;
+  }
+  /** Rounds a game coordinate to a whole screen pixel (so text and lines don't land between pixels). */
+  const snap = v => Math.round(v * K) / K;
 
   function frame(now) {
     const dt = Math.min(0.25, (now - last) / 1000);  // (after a hidden tab, don't run minutes of catch-up)
     last = now;
     acc += dt;
     while (acc >= STEP) { game.update(STEP); G.Input.endStep(); acc -= STEP; }
+    ctx.setTransform(K, 0, 0, K, 0, 0);
+    ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, G.W, G.H);
     game.draw(ctx);
     requestAnimationFrame(frame);
@@ -33,17 +51,16 @@ G.Engine = (() => {
   function run(g) {
     game = g;
     canvas = document.getElementById('game');
-    canvas.width = G.W; canvas.height = G.H;
     ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     addEventListener('resize', fit);
     fit();
-    G.Input.attach(canvas, () => scale);
+    G.Input.attach(canvas);
     last = performance.now();
     requestAnimationFrame(frame);
   }
 
-  return { run, get ctx() { return ctx; } };
+  return { run, font, snap, get ctx() { return ctx; }, get K() { return K; } };
 })();
 
 G.Input = (() => {
@@ -52,11 +69,11 @@ G.Input = (() => {
   const mouse = { x: -1, y: -1, down: false };
   let clicks = [];          // clicks since the last step: [{ x, y }]
 
-  function attach(canvas, scaleOf) {
+  function attach(canvas) {
     const at = e => {
-      const r = canvas.getBoundingClientRect(), k = scaleOf();
-      mouse.x = (e.clientX - r.left) / k;
-      mouse.y = (e.clientY - r.top) / k;
+      const r = canvas.getBoundingClientRect();
+      mouse.x = (e.clientX - r.left) * G.W / r.width;
+      mouse.y = (e.clientY - r.top) * G.H / r.height;
     };
     canvas.addEventListener('pointermove', at);
     canvas.addEventListener('pointerdown', e => { at(e); mouse.down = true; clicks.push({ x: mouse.x, y: mouse.y }); });

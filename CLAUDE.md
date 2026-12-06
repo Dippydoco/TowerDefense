@@ -30,8 +30,13 @@ All the games are served from the same address (dippydoco.github.io) and use the
 
 ## How it's built
 
-Plain JS, no build step: `index.html` loads the scripts in order, all under the global `G`. The game is drawn at
-640x360 game pixels, scaled up by whole steps. Menus are HTML (`#ui`) over the canvas; the canvas only shows while
+Plain JS, no build step: `index.html` loads the scripts in order, all under the global `G`. The game is laid out in
+640x360 game pixels; the canvas has the screen's real resolution (a whole number of device pixels per game pixel).
+
+**Sharp text:** the fonts are pixel fonts, sharp only at whole multiples of their grid: bold (m6x11) 16 / 32 / 48 /
+64 px, regular (Pixeloid Sans) 18 / 27 px. In CSS use only those sizes; on the canvas always set fonts with
+`G.Engine.font(size, weight)` and place text at `G.Engine.snap(x)`. `js/main.js` zooms the menus by round(dpr)/dpr
+so display scaling (125%...) doesn't blur them. Menus are HTML (`#ui`) over the canvas; the canvas only shows while
 a level is played.
 
 - `js/data/` — everything that's content: `towers.js` (6 roles + Pokémon lines, tiers, branches), `enemies.js`,
